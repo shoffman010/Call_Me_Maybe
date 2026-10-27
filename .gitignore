@@ -1,0 +1,25 @@
+# macOS
+.DS_Store
+
+# IDE
+.idea/
+
+# Python virtual environments
+.venv/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# Development caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Generated project output
+data/output/
+
+# Local secrets
+.env
+.env.*
+!.env.example
