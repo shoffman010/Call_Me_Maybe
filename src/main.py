@@ -39,8 +39,8 @@ def main():
         prompts: list[Prompt] = val_prompt(args.input)
         for i, prompt_ in enumerate(prompts, start=1):
             print(f"prompt {i} = {prompt_.prompt}\n")
-    except ValidationError as err:
-        print(err)
+    except (ValidationError, OSError, FileNotFoundError) as err:
+        parser.error(err)
 
     try:
         functions: list[Function] = val_functions(args.functions_definition)
@@ -49,6 +49,6 @@ def main():
                 f"{functions[0].__class__.__name__} {i} \nname: {function.name}\ndescription: "
                 f"{function.description}\nparameter: {function.parameters}\nreturn: {function.returns}\n"
             )
-    except ValidationError as err:
-        print(err)
+    except (ValidationError, OSError, FileNotFoundError) as err:
+        parser.error(err)
     print(output_path)
