@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from src.validation_json import val_functions, val_prompt
+from src.args_json_validator import val_functions, val_prompt
 
 
 ROOT = Path(__file__).resolve().parent.parent
