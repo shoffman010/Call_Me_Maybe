@@ -1,37 +1,18 @@
-import argparse
-from pathlib import Path
-from .validation_json import (
+from pydantic import ValidationError
+from llm_sdk import Small_LLM_Model
+from .tokenize import encode_input
+from .token_validation import json_object_complete
+from .args_json_validator import (
+    arg_parser,
     val_functions,
     val_prompt,
     Prompt,
     Function
 )
-from pydantic import ValidationError
+
 
 def main():
-    parser = argparse.ArgumentParser(
-        usage=
-        "uv run python -m src –functions_definition "
-        "<function_definition_file> –input <input_file> –output <output_file>"
-    )
-    parser.add_argument(
-        "-functions_definition",
-        type=Path,
-        default=Path(__file__).parent.parent / "data/input/functions_definition.json",
-        help="Paste the path of function definition file after -functions_definition flag"
-    )
-    parser.add_argument(
-        "-input",
-        type=Path,
-        default=Path(__file__).parent.parent / "data/input/function_calling_tests.json",
-        help="Paste the path of input file with prompts after -input flag"
-    )
-    parser.add_argument(
-        "-output",
-        type=Path,
-        required=True,
-        help="Path to output file (output/output.json)"
-    )
+    parser = arg_parser()
     args = parser.parse_args()
     output_path = args.output
 
@@ -52,3 +33,26 @@ def main():
     except (ValidationError, OSError, FileNotFoundError) as err:
         parser.error(err)
     print(output_path)
+
+    model = Small_LLM_Model()
+    for prompt in prompts:
+        encoded = encode_input(model, functions, prompt)
+        input_ids = encoded[0].tolist()
+        generated_ids = []
+
+        while True:
+            logits = model.get_logits_from_input_ids(input_ids)
+
+            next_token_id = max(
+                range(len(logits)),
+                key=lambda token: logits[token]
+            )
+
+            input_ids.append(next_token_id)
+            generated_ids.append(next_token_id)
+
+            generated_text = model.decode(generated_ids)
+            if json_object_complete(generated_text):
+                break
+
+        print(repr(generated_text))
