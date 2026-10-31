@@ -1,4 +1,4 @@
-from .validation_json import (
+from .args_json_validator import (
     Function,
     Prompt,
     val_functions,
