@@ -8,7 +8,7 @@ INPUT ?= data/input/function_calling_tests.json
 OUTPUT ?= data/output/function_calls.json
 
 .PHONY: help install run debug clean lint lint-strict test check \
-        ruff ruff-fix format format-check quality
+        quality
 
 help:
 	@echo 'Call Me Maybe commands:'
@@ -20,11 +20,7 @@ help:
 	@echo '  make lint-strict    Flake8 and strict mypy (optional subject target)'
 	@echo '  make test           Run every pytest test with -v'
 	@echo '  make check          Run mandatory lint and all tests'
-	@echo '  make ruff           Extra Ruff lint checks (optional dependency)'
-	@echo '  make ruff-fix       Apply safe Ruff lint fixes'
-	@echo '  make format         Apply Ruff formatting'
-	@echo '  make format-check   Verify Ruff formatting without edits'
-	@echo '  make quality        Run Ruff, formatting, lint, and tests'
+	@echo '  make quality        Run strict lint and all tests'
 
 # Targets required by Chapter IV.2.
 install:
@@ -66,17 +62,4 @@ test:
 
 check: lint test
 
-# Ruff is optional until added to the dev dependencies (uv add --dev ruff).
-ruff:
-	$(UV) run --locked ruff check src tests
-
-ruff-fix:
-	$(UV) run --locked ruff check --fix src tests
-
-format:
-	$(UV) run --locked ruff format src tests
-
-format-check:
-	$(UV) run --locked ruff format --check src tests
-
-quality: ruff format-check lint test
+quality: lint-strict test
