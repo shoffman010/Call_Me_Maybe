@@ -1,6 +1,7 @@
-from pydantic import BaseModel, TypeAdapter
-from pathlib import Path
 import argparse
+from pathlib import Path
+
+from pydantic import BaseModel, TypeAdapter
 
 
 class Prompt(BaseModel):

@@ -1,5 +1,4 @@
-
-from src.trie import TrieNode, insert, advance_node
+from src.trie import TrieNode, advance_node, insert
 
 
 def test_empty_trie() -> None:

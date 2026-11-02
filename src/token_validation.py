@@ -10,6 +10,7 @@ TYPE_VALIDATORS: dict[str, Callable[[object], bool]] = {
     "object": lambda value: isinstance(value, dict),
 }
 
+
 def json_object_complete(text: str) -> bool:
     depth = 0
     started = False
@@ -40,6 +41,7 @@ def json_object_complete(text: str) -> bool:
                 return True
 
     return False
+
 
 def validate_arguments(
     arguments: dict[str, object],

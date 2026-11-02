@@ -1,7 +1,8 @@
 from collections.abc import Iterable
 
-from llm_sdk import Small_LLM_Model
 from torch import Tensor
+
+from llm_sdk import Small_LLM_Model
 
 from .args_json_validator import Function, Prompt
 
@@ -23,11 +24,12 @@ def encode_input_func(
     )
     return model.encode(model_input)
 
+
 def encode_input_params(
     model: Small_LLM_Model,
     gen_func: str,
     prompt: Prompt,
-    params: dict | dict[str, dict]
+    params: dict | dict[str, dict],
 ) -> Tensor:
     model_input = (
         "You are extracting arguments for a function call.\n"
@@ -37,7 +39,8 @@ def encode_input_params(
         "The schema describes parameter names and types, not values.\n"
         "Extract the actual values from the user request.\n"
         "Return one valid JSON object containing all required parameters.\n"
-        "Use JSON numbers for number types and JSON strings for string types.\n"
+        "Use JSON numbers for number types and "
+        "JSON strings for string types.\n"
         "Do not output type descriptions, explanations, or Markdown.\n"
         "JSON arguments:\n"
     )

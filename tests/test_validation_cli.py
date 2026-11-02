@@ -1,4 +1,3 @@
-
 import json
 import subprocess
 import sys
@@ -93,3 +92,56 @@ def test_custom_json_paths(tmp_path: Path) -> None:
 def test_missing_input_file(tmp_path: Path) -> None:
     """Missing input files must result in a failed process."""
     missing_path = tmp_path / "missing.json"
+
+    result = run_cli(
+        "-input", str(missing_path),
+        "-output", str(tmp_path / "output.json"),
+    )
+
+    assert result.returncode != 0
+    assert str(missing_path) in result.stderr
+
+
+@pytest.mark.parametrize(
+    "validator",
+    [val_prompt, val_functions],
+)
+def test_invalid_json_syntax(validator, tmp_path: Path) -> None:
+    """Malformed JSON should produce a Pydantic validation error."""
+    json_path = tmp_path / "invalid.json"
+    json_path.write_text(
+        '[{"prompt": "Unclosed string}',
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValidationError) as exc_info:
+        validator(json_path)
+
+    assert exc_info.value.errors()[0]["type"] == "json_invalid"
+
+
+@pytest.mark.parametrize(
+    "validator",
+    [val_prompt, val_functions],
+)
+def test_wrong_json_structure(validator, tmp_path: Path) -> None:
+    """Validators must reject an object instead of an array."""
+    json_path = tmp_path / "wrong_structure.json"
+    json_path.write_text(
+        '{"unexpected": "object"}',
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValidationError) as exc_info:
+        validator(json_path)
+
+    assert exc_info.value.errors()[0]["type"] == "list_type"
+
+
+def test_output_argument_required() -> None:
+    """argparse must reject invocation without -output."""
+    result = run_cli()
+
+    assert result.returncode == 2
+    assert "-output" in result.stderr
+    assert "required" in result.stderr.lower()

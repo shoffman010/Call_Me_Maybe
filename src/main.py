@@ -1,7 +1,9 @@
 import json
+
 from pydantic import ValidationError
+
 from llm_sdk import Small_LLM_Model
-from .token_validation import json_object_complete, validate_arguments
+
 from .args_json_validator import (
     Function,
     Prompt,
@@ -9,6 +11,7 @@ from .args_json_validator import (
     val_functions,
     val_prompt,
 )
+from .token_validation import json_object_complete, validate_arguments
 from .tokenize import encode_input_func, encode_input_params
 from .trie import TrieNode, advance_node, insert
 
@@ -85,7 +88,6 @@ def main() -> None:
         )
         params_input_ids: list[int] = encoded_params[0].tolist()
         params_generated_ids: list[int] = []
-
 
         for _ in range(128):
             logits = model.get_logits_from_input_ids(params_input_ids)

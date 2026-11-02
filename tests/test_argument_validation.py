@@ -1,10 +1,9 @@
-
 from pathlib import Path
 
 import pytest
 
 from src.args_json_validator import Function, val_functions
-from src.token_validation import validate_arguments, TYPE_VALIDATORS
+from src.token_validation import TYPE_VALIDATORS, validate_arguments
 
 
 ROOT = Path(__file__).resolve().parents[1]

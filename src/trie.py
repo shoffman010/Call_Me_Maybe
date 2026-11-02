@@ -1,6 +1,6 @@
 class TrieNode:
     def __init__(self):
-        self.children: dict[str, "TrieNode"] = {}
+        self.children: dict[str, TrieNode] = {}
         self.is_terminal: bool = False
 
 
