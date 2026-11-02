@@ -17,8 +17,9 @@ def encode_input_func(
         "Select the best matching function from the definitions.\n"
         f"Available functions:{function_def}\n"
         f"User request: {prompt.prompt}\n"
-        "Return only the following JSON output:"
-        '"the selected functions name"'
+        "Respond with exactly one function name from the definitions.\n"
+        "Do not include explanations or JSON formatting.\n"
+        "Function name: "
     )
     return model.encode(model_input)
 
@@ -29,11 +30,15 @@ def encode_input_params(
     params: dict | dict[str, dict]
 ) -> Tensor:
     model_input = (
-        "You are a function-calling assistant.\n"
-        f"Selected function:{gen_func}\n"
+        "You are extracting arguments for a function call.\n"
         f"User request: {prompt.prompt}\n"
-        "key is type of the value. multiple parameters are separated by ,"
-        "Return only the following JSON output:"
-        f"{params}"
+        f"Selected function: {gen_func}\n"
+        f"Parameter schema: {params}\n"
+        "The schema describes parameter names and types, not values.\n"
+        "Extract the actual values from the user request.\n"
+        "Return one valid JSON object containing all required parameters.\n"
+        "Use JSON numbers for number types and JSON strings for string types.\n"
+        "Do not output type descriptions, explanations, or Markdown.\n"
+        "JSON arguments:\n"
     )
     return model.encode(model_input)
