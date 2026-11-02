@@ -1,8 +1,7 @@
 import json
 from pydantic import ValidationError
 from llm_sdk import Small_LLM_Model
-from .token_validation import json_object_complete
-
+from .token_validation import json_object_complete, validate_arguments
 from .args_json_validator import (
     Function,
     Prompt,
@@ -30,7 +29,7 @@ def main() -> None:
 
     model = Small_LLM_Model()
 
-    for prompt in prompts:
+    for prompt in prompts[:1]:
         print("Prompt:", prompt.prompt)
 
         # Stage 1: generate a function name constrained by the trie.
@@ -87,17 +86,39 @@ def main() -> None:
         params_input_ids: list[int] = encoded_params[0].tolist()
         params_generated_ids: list[int] = []
 
+
         for _ in range(128):
             logits = model.get_logits_from_input_ids(params_input_ids)
             token_id = max(range(len(logits)), key=lambda i: logits[i])
+
             params_input_ids.append(token_id)
             params_generated_ids.append(token_id)
 
             generated_text = model.decode(params_generated_ids)
+
             if json_object_complete(generated_text):
                 break
         else:
             raise RuntimeError("Parameter generation not completed")
 
-        print("Raw parameters:", repr(model.decode(params_generated_ids)))
+        # Stage 3: Parse the completed JSON.
+        try:
+            gen_params = json.loads(generated_text)
+        except json.JSONDecodeError as err:
+            raise RuntimeError(
+                "Generated parameters are invalid JSON"
+            ) from err
 
+        if not isinstance(gen_params, dict):
+            raise RuntimeError("Parameters must be a JSON object")
+
+        # Stage 4: Validate against the selected function's schema.
+        if not validate_arguments(
+            gen_params,
+            selected_function.parameters,
+        ):
+            raise RuntimeError(
+                f"Invalid arguments for {gen_func}: {gen_params}"
+            )
+
+        print("Validated parameters:", gen_params)
