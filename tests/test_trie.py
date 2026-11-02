@@ -1,5 +1,5 @@
 
-from src.trie import TrieNode, insert
+from src.trie import TrieNode, insert, advance_node
 
 
 def test_empty_trie() -> None:
@@ -57,3 +57,22 @@ def test_duplicate_insertion() -> None:
     insert(root, "fn_greet")
 
     assert root.children["f"] is original
+
+def test_multi_token_traversal() -> None:
+    root = TrieNode()
+    insert(root, "fn_add_numbers")
+    insert(root, "fn_greet")
+
+    node = advance_node(root, "fn_")
+    assert node is not None
+
+    # An invalid candidate must not affect node.
+    assert advance_node(node, "xyz") is None
+
+    # A valid continuation should still work.
+    result = advance_node(node, "greet")
+    assert result is not None
+    assert result.is_terminal is True
+
+    # The intermediate prefix remains nonterminal.
+    assert node.is_terminal is False
