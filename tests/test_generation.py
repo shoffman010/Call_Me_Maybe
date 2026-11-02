@@ -58,14 +58,13 @@ def test_parameter_generation(
     generation_output: str,
 ) -> None:
     match = re.search(
-        r"^Raw parameters: (.*)$",
+        r"^Validated parameters: (.*)$",
         generation_output,
         re.MULTILINE,
     )
 
     assert match is not None
 
-    generated_text = ast.literal_eval(match.group(1))
-    parameters = json.loads(generated_text)
+    parameters = ast.literal_eval(match.group(1))
 
     assert parameters == {"a": 2, "b": 3}
