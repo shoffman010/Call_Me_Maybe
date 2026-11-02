@@ -22,3 +22,11 @@ members = [
 
 [tool.uv.sources]
 llm-sdk = { workspace = true, editable = true }
+
+[tool.mypy]
+# The provided model SDK and pytest suite are not application modules.
+exclude = ["^llm_sdk/", "^tests/"]
+
+[[tool.mypy.overrides]]
+module = ["llm_sdk", "llm_sdk.*"]
+follow_imports = "skip"

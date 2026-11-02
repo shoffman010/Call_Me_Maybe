@@ -1,0 +1,9 @@
+[flake8]
+max-line-length = 79
+extend-exclude =
+    llm_sdk,
+    .venv,
+    .git,
+    .pytest_cache,
+    .mypy_cache,
+    .ruff_cache
