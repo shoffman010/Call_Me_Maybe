@@ -1,13 +1,16 @@
+from collections.abc import Mapping
+
+
 class Output:
-    _outputs: list[dict] = []
+    _outputs: list[dict[str, object]] = []
 
     def add_output(
         self,
         prompt: str,
         function_name: str,
-        parameters: dict | dict[str, dict],
+        parameters: Mapping[str, object],
     ) -> None:
-        new_dict = {
+        new_dict: dict[str, object] = {
             '"prompt":': prompt,
             '"name":': function_name,
             '"parameters"': parameters,
