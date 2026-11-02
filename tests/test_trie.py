@@ -1,0 +1,59 @@
+
+from src.trie import TrieNode, insert
+
+
+def test_empty_trie() -> None:
+    root = TrieNode()
+
+    assert root.children == {}
+    assert root.is_terminal is False
+
+
+def test_insert_function() -> None:
+    root = TrieNode()
+    insert(root, "fn_greet")
+
+    current = root
+
+    for char in "fn_greet":
+        assert char in current.children
+        current = current.children[char]
+
+    assert current.is_terminal is True
+    assert root.is_terminal is False
+
+
+def test_shared_prefix() -> None:
+    root = TrieNode()
+
+    insert(root, "fn_add_numbers")
+
+    shared = root.children["f"].children["n"].children["_"]
+
+    insert(root, "fn_greet")
+
+    assert shared is root.children["f"].children["n"].children["_"]
+    assert set(shared.children) == {"a", "g"}
+
+
+def test_terminal_node_with_children() -> None:
+    root = TrieNode()
+
+    insert(root, "fn")
+    insert(root, "fn_greet")
+
+    node = root.children["f"].children["n"]
+
+    assert node.is_terminal is True
+    assert "_" in node.children
+
+
+def test_duplicate_insertion() -> None:
+    root = TrieNode()
+    insert(root, "fn_greet")
+
+    original = root.children["f"]
+
+    insert(root, "fn_greet")
+
+    assert root.children["f"] is original
