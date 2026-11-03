@@ -1,8 +1,11 @@
+import json
 from collections.abc import Mapping
+from pathlib import Path
 
 
 class Output:
-    _outputs: list[dict[str, object]] = []
+    def __init__(self) -> None:
+        self._outputs: list[dict[str, object]] = []
 
     def add_output(
         self,
@@ -10,11 +13,15 @@ class Output:
         function_name: str,
         parameters: Mapping[str, object],
     ) -> None:
-        new_dict: dict[str, object] = {
-            '"prompt":': prompt,
-            '"name":': function_name,
-            '"parameters"': parameters,
+        result: dict[str, object] = {
+            "prompt": prompt,
+            "name": function_name,
+            "parameters": dict(parameters),
         }
-        self._outputs.append(new_dict)
+        self._outputs.append(result)
 
-    # Function to make a JSON file, appending all outputs to each other.
+    def make_json_file(self, output_path: Path) -> None:
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        with output_path.open("w", encoding="utf-8") as file:
+            json.dump(self._outputs, file, indent=2, ensure_ascii=False)
+            file.write("\n")

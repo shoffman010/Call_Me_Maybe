@@ -3,6 +3,7 @@ import json
 from pydantic import ValidationError
 
 from llm_sdk import Small_LLM_Model
+from .output import Output
 
 from .args_json_validator import (
     Function,
@@ -31,8 +32,9 @@ def main() -> None:
         insert(func_name_trie, function.name)
 
     model = Small_LLM_Model()
+    output_json = Output()
 
-    for prompt in prompts[:1]:
+    for prompt in prompts:
         print("Prompt:", prompt.prompt)
 
         # Stage 1: generate a function name constrained by the trie.
@@ -124,3 +126,7 @@ def main() -> None:
             )
 
         print("Validated parameters:", gen_params)
+
+        output_json.add_output(prompt.prompt, gen_func, gen_params)
+
+    output_json.make_json_file(args.output)
