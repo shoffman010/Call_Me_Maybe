@@ -84,9 +84,8 @@ def main() -> None:
         # Stage 2: inspect unrestricted parameter generation (temporary test).
         encoded_params = encode_input_params(
             model,
-            gen_func,
             prompt,
-            selected_function.parameters,
+            selected_function,
         )
         params_input_ids: list[int] = encoded_params[0].tolist()
         params_generated_ids: list[int] = []

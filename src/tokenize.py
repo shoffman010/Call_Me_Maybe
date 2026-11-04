@@ -1,5 +1,4 @@
 from collections.abc import Iterable
-from typing import cast
 
 from torch import Tensor
 
@@ -23,20 +22,20 @@ def encode_input_func(
         "Do not include explanations or JSON formatting.\n"
         "Function name: "
     )
-    return cast(Tensor, model.encode(model_input))
+    return model.encode(model_input)
 
 
 def encode_input_params(
     model: Small_LLM_Model,
-    gen_func: str,
     prompt: Prompt,
-    params: dict[str, dict[str, str]],
+    selected_function: Function,
 ) -> Tensor:
     model_input = (
         "You are extracting arguments for a function call.\n"
         f"User request: {prompt.prompt}\n"
-        f"Selected function: {gen_func}\n"
-        f"Parameter schema: {params}\n"
+        f"Selected function: {selected_function.name}\n"
+        f"Function description: {selected_function.description}\n"
+        f"Parameter schema: {selected_function.parameters}\n"
         "The schema describes parameter names and types, not values.\n"
         "Extract the actual values from the user request.\n"
         "Return one valid JSON object containing all required parameters.\n"
@@ -45,4 +44,4 @@ def encode_input_params(
         "Do not output type descriptions, explanations, or Markdown.\n"
         "JSON arguments:\n"
     )
-    return cast(Tensor, model.encode(model_input))
+    return model.encode(model_input)
