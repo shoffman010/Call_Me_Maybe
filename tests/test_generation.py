@@ -30,8 +30,8 @@ def generation_output(
         [
             sys.executable,
             "-m", "src",
-            "-input", str(input_path),
-            "-output", str(output_path),
+            "--input", str(input_path),
+            "--output", str(output_path),
         ],
         cwd=ROOT,
         capture_output=True,

@@ -35,7 +35,7 @@ def test_default_json_files(tmp_path: Path) -> None:
     assert functions[0].name == "fn_add_numbers"
 
     result = run_cli(
-        "-output", str(tmp_path / "output.json")
+        "--output", str(tmp_path / "output.json")
     )
 
     assert result.returncode == 0, result.stderr
@@ -70,9 +70,9 @@ def test_custom_json_paths(tmp_path: Path) -> None:
     # Verify custom CLI paths without depending on model inference.
     output_path = tmp_path / "output.json"
     args = arg_parser().parse_args([
-        "-input", str(input_path),
-        "-functions_definition", str(function_path),
-        "-output", str(output_path),
+        "--input", str(input_path),
+        "--functions_definition", str(function_path),
+        "--output", str(output_path),
     ])
 
     assert args.input == input_path
@@ -94,8 +94,8 @@ def test_missing_input_file(tmp_path: Path) -> None:
     missing_path = tmp_path / "missing.json"
 
     result = run_cli(
-        "-input", str(missing_path),
-        "-output", str(tmp_path / "output.json"),
+        "--input", str(missing_path),
+        "--output", str(tmp_path / "output.json"),
     )
 
     assert result.returncode != 0
@@ -139,9 +139,9 @@ def test_wrong_json_structure(validator, tmp_path: Path) -> None:
 
 
 def test_output_argument_required() -> None:
-    """argparse must reject invocation without -output."""
+    """argparse must reject invocation without --output."""
     result = run_cli()
 
     assert result.returncode == 2
-    assert "-output" in result.stderr
+    assert "--output" in result.stderr
     assert "required" in result.stderr.lower()

@@ -29,16 +29,16 @@ install:
 run:
 	@mkdir -p "$(dir $(OUTPUT))"
 	$(UV) run --locked $(PYTHON) -m src \
-		-functions_definition "$(FUNCTIONS)" \
-		-input "$(INPUT)" \
-		-output "$(OUTPUT)"
+		--functions_definition "$(FUNCTIONS)" \
+		--input "$(INPUT)" \
+		--output "$(OUTPUT)"
 
 debug:
 	@mkdir -p "$(dir $(OUTPUT))"
 	$(UV) run --locked $(PYTHON) -m pdb -m src \
-		-functions_definition "$(FUNCTIONS)" \
-		-input "$(INPUT)" \
-		-output "$(OUTPUT)"
+		--functions_definition "$(FUNCTIONS)" \
+		--input "$(INPUT)" \
+		--output "$(OUTPUT)"
 
 clean:
 	find . \( -name .git -o -name .venv -o -name llm_sdk \) -prune -o \

@@ -33,30 +33,30 @@ def val_functions(json_path: Path) -> list[Function]:
 
 def arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        usage="uv run python -m src –functions_definition "
-        "<function_definition_file> –input <input_file> –output <output_file>"
+        usage="uv run python -m src --functions_definition "
+        "<function_definition_file> --input <input_file> --output <output_file>"
     )
     parser.add_argument(
-        "-functions_definition",
+        "--functions_definition",
         type=Path,
         default=(
             Path(__file__).parent.parent
             / "data/input/functions_definition.json"
         ),
         help="Paste the path of function definition "
-             "file after -functions_definition flag",
+             "file after --functions_definition flag",
     )
     parser.add_argument(
-        "-input",
+        "--input",
         type=Path,
         default=(
             Path(__file__).parent.parent
             / "data/input/function_calling_tests.json"
         ),
-        help="Paste the path of input file with prompts after -input flag",
+        help="Paste the path of input file with prompts after --input flag",
     )
     parser.add_argument(
-        "-output",
+        "--output",
         type=Path,
         required=True,
         help="Path to output file (output/output.json)",
