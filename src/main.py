@@ -12,7 +12,7 @@ from .args_json_validator import (
     val_functions,
     val_prompt,
 )
-from .token_validation import json_object_complete, validate_arguments
+from .token_validation import json_object_complete, validate_arguments, string_object_status
 from .tokenize import encode_input_func, encode_input_params
 from .trie import TrieNode, advance_node, insert
 
@@ -90,16 +90,52 @@ def main() -> None:
         params_input_ids: list[int] = encoded_params[0].tolist()
         params_generated_ids: list[int] = []
 
+        schema = selected_function.parameters
+        string_key = None
+        if len(schema) == 1:
+            key, definition = next(iter(schema.items()))
+            if definition["type"] == "string":
+                string_key = key
+
+        generated_text = ""
+
         for _ in range(128):
             logits = model.get_logits_from_input_ids(params_input_ids)
-            token_id = max(range(len(logits)), key=lambda i: logits[i])
 
-            params_input_ids.append(token_id)
-            params_generated_ids.append(token_id)
+            if string_key is None:
+                # Use the existing generation path for other schemas.
+                token_id = max(range(len(logits)), key=lambda i: logits[i])
+                params_input_ids.append(token_id)
+                params_generated_ids.append(token_id)
+                generated_text = model.decode(params_generated_ids)
 
-            generated_text = model.decode(params_generated_ids)
+                if json_object_complete(generated_text):
+                    break
+                continue
 
-            if json_object_complete(generated_text):
+            candidates = sorted(
+                range(len(logits)),
+                key=lambda i: logits[i],
+                reverse=True,
+            )
+
+            for token_id in candidates:
+                trial_text = model.decode([*params_generated_ids, token_id])
+                if trial_text == generated_text:
+                    continue
+
+                status = string_object_status(trial_text, string_key)
+                if status == "invalid":
+                    continue
+
+                params_input_ids.append(token_id)
+                params_generated_ids.append(token_id)
+                generated_text = trial_text
+                break
+            else:
+                raise RuntimeError("No valid parameter token found")
+
+            if status == "complete":
                 break
         else:
             raise RuntimeError("Parameter generation not completed")
