@@ -141,8 +141,12 @@ def main() -> None:
             raise RuntimeError("Parameter generation not completed")
 
         # Stage 3: Parse the completed JSON.
+        json_text = generated_text.strip()
+        if json_text.startswith("```json\n"):
+            json_text = json_text.removeprefix("```json\n")
+            json_text = json_text.removesuffix("```").rstrip()
         try:
-            gen_params = json.loads(generated_text)
+            gen_params = json.loads(json_text)
         except json.JSONDecodeError as err:
             raise RuntimeError(
                 "Generated parameters are invalid JSON"
