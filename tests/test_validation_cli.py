@@ -233,3 +233,67 @@ def test_empty_value_requests_and_zero_arg_functions(tmp_path: Path) -> None:
 
     assert val_prompt(prompts)[0].prompt == "Echo the empty string"
     assert val_functions(functions)[0].parameters == {}
+
+
+@pytest.mark.parametrize(
+    ("stage", "message"),
+    [
+        ("model", "Could not load the model: SDK unavailable"),
+        ("generation", "Could not generate function calls: No valid token"),
+        ("output", "Could not write output"),
+    ],
+)
+def test_runtime_errors_have_cli_diagnostics(
+    stage: str,
+    message: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Exit cleanly on model, generation, and output failures."""
+    from unittest.mock import Mock
+
+    import src.main as app
+    from src.output import Output
+
+    output_path = tmp_path / "output.json"
+    if stage == "output":
+        output_path.mkdir()
+
+    model = Mock()
+    model_factory = Mock(return_value=model)
+    if stage == "model":
+        model_factory.side_effect = RuntimeError("SDK unavailable")
+    elif stage == "generation":
+        model.encode.side_effect = RuntimeError("No valid token")
+    else:
+        monkeypatch.setattr(app, "generate_outputs", Mock(return_value=Output()))
+
+    monkeypatch.setattr(app, "Small_LLM_Model", model_factory)
+    monkeypatch.setattr(sys, "argv", ["src", "--output", str(output_path)])
+
+    with pytest.raises(SystemExit) as exc_info:
+        app.main()
+
+    assert exc_info.value.code == 1
+    stderr = capsys.readouterr().err
+    assert message in stderr
+    if stage == "output":
+        assert str(output_path) in stderr
+    else:
+        assert not output_path.exists()
+
+
+def test_non_finite_output_cannot_replace_existing_file(tmp_path: Path) -> None:
+    """Reject non-finite nested values before opening the destination."""
+    from src.output import Output
+
+    path = tmp_path / "output.json"
+    path.write_text("[]\n", encoding="utf-8")
+    output = Output()
+    output.add_output("Test", "fn_test", {"values": [float("nan")]})
+
+    with pytest.raises(ValueError, match="Out of range float"):
+        output.make_json_file(path)
+
+    assert path.read_text(encoding="utf-8") == "[]\n"

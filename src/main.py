@@ -29,11 +29,32 @@ def main() -> None:
     except (ValueError, OSError) as err:
         parser.error(f"{args.functions_definition}: {err}")
 
+    try:
+        model = Small_LLM_Model()
+    except Exception as err:
+        parser.exit(1, f"Could not load the model: {err}\n")
+
+    try:
+        output_json = generate_outputs(model, prompts, functions)
+    except Exception as err:
+        parser.exit(1, f"Could not generate function calls: {err}\n")
+
+    try:
+        output_json.make_json_file(args.output)
+    except (OSError, TypeError, ValueError) as err:
+        parser.exit(1, f"Could not write output to {args.output}: {err}\n")
+
+
+def generate_outputs(
+    model: Small_LLM_Model,
+    prompts: list[Prompt],
+    functions: list[Function],
+) -> Output:
+    """Generate and validate the result for each prompt."""
     func_name_trie = TrieNode()
     for function in functions:
         insert(func_name_trie, function.name)
 
-    model = Small_LLM_Model()
     output_json = Output()
 
     for prompt in prompts:
@@ -170,4 +191,4 @@ def main() -> None:
 
         output_json.add_output(prompt.prompt, gen_func, gen_params)
 
-    output_json.make_json_file(args.output)
+    return output_json

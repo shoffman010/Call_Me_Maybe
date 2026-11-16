@@ -21,7 +21,9 @@ class Output:
         self._outputs.append(result)
 
     def make_json_file(self, output_path: Path) -> None:
+        """Serialize strict JSON and write it to the requested path."""
+        content = json.dumps(
+            self._outputs, indent=2, ensure_ascii=False, allow_nan=False
+        )
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        with output_path.open("w", encoding="utf-8") as file:
-            json.dump(self._outputs, file, indent=2, ensure_ascii=False)
-            file.write("\n")
+        output_path.write_text(content + "\n", encoding="utf-8")
