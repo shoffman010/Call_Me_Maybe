@@ -1,7 +1,5 @@
 import json
 
-from pydantic import ValidationError
-
 from llm_sdk import Small_LLM_Model
 from .output import Output
 
@@ -23,9 +21,13 @@ def main() -> None:
 
     try:
         prompts: list[Prompt] = val_prompt(args.input)
+    except (ValueError, OSError) as err:
+        parser.error(f"{args.input}: {err}")
+
+    try:
         functions: list[Function] = val_functions(args.functions_definition)
-    except (ValidationError, OSError) as err:
-        parser.error(str(err))
+    except (ValueError, OSError) as err:
+        parser.error(f"{args.functions_definition}: {err}")
 
     func_name_trie = TrieNode()
     for function in functions:

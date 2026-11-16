@@ -3,16 +3,23 @@ from pathlib import Path
 
 from pydantic import BaseModel, TypeAdapter
 
+from .token_validation import TYPE_VALIDATORS
+
 
 class Prompt(BaseModel):
     prompt: str
 
 
 def val_prompt(json_path: Path) -> list[Prompt]:
-    json_string = json_path.read_text(encoding="utf-8")
+    json_data = json_path.read_bytes()
     valid_prompts: list[Prompt] = TypeAdapter(list[Prompt]).validate_json(
-        json_string
+        json_data
     )
+    if not valid_prompts:
+        raise ValueError("At least one prompt is required")
+    for index, prompt in enumerate(valid_prompts, start=1):
+        if not prompt.prompt.strip():
+            raise ValueError(f"Prompt {index} must not be blank")
     return valid_prompts
 
 
@@ -24,10 +31,31 @@ class Function(BaseModel):
 
 
 def val_functions(json_path: Path) -> list[Function]:
-    json_string = json_path.read_text(encoding="utf-8")
+    json_data = json_path.read_bytes()
     valid_functions: list[Function] = (
-        TypeAdapter(list[Function]).validate_json(json_string)
+        TypeAdapter(list[Function]).validate_json(json_data)
     )
+    if not valid_functions:
+        raise ValueError("At least one function definition is required")
+
+    names: set[str] = set()
+    for index, function in enumerate(valid_functions, start=1):
+        if not function.name.strip():
+            raise ValueError(f"Function {index} must have a non-blank name")
+        if function.name in names:
+            raise ValueError(f"Duplicate function name: {function.name!r}")
+        names.add(function.name)
+
+        for parameter, definition in function.parameters.items():
+            parameter_type = definition.get("type")
+            field = f"Parameter {parameter!r} of {function.name!r}"
+            if parameter_type is None:
+                raise ValueError(f"{field} is missing its type")
+            if parameter_type not in TYPE_VALIDATORS:
+                raise ValueError(
+                    f"{field} has unsupported type {parameter_type!r}"
+                )
+
     return valid_functions
 
 
@@ -58,7 +86,10 @@ def arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--output",
         type=Path,
-        required=True,
+        default=(
+                Path(__file__).parent.parent
+                / "data/output/function_calling_results.json"
+        ),
         help="Path to output file (output/output.json)",
     )
 

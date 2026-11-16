@@ -138,10 +138,98 @@ def test_wrong_json_structure(validator, tmp_path: Path) -> None:
     assert exc_info.value.errors()[0]["type"] == "list_type"
 
 
-def test_output_argument_required() -> None:
-    """argparse must reject invocation without --output."""
-    result = run_cli()
+def test_output_argument_defaults_to_project_output() -> None:
+    """Use the default output path when --output is omitted."""
+    args = arg_parser().parse_args([])
 
-    assert result.returncode == 2
-    assert "--output" in result.stderr
-    assert "required" in result.stderr.lower()
+    assert args.output == (
+        ROOT / "data" / "output" / "function_calling_results.json"
+    )
+
+
+def function_data(
+    name: str = "fn_test",
+    parameter: dict[str, str] | None = None,
+) -> dict[str, object]:
+    """Build a minimal function definition for input validation."""
+    return {
+        "name": name,
+        "description": "Test function",
+        "parameters": {} if parameter is None else {"value": parameter},
+        "returns": {"type": "string"},
+    }
+
+
+@pytest.mark.parametrize(
+    ("target", "payload", "message"),
+    [
+        ("--input", b"", "Invalid JSON"),
+        ("--input", b" \n", "Invalid JSON"),
+        ("--input", b"\xff", "Invalid JSON"),
+        ("--input", b"[]", "At least one prompt"),
+        ("--input", b'[{"prompt": ""}]', "Prompt 1 must not be blank"),
+        ("--input", b'[{"prompt": "   "}]', "Prompt 1 must not be blank"),
+        ("--functions_definition", b"", "Invalid JSON"),
+        ("--functions_definition", b"[]", "At least one function definition"),
+        (
+            "--functions_definition",
+            json.dumps([function_data(name=" ")]).encode(),
+            "Function 1 must have a non-blank name",
+        ),
+        (
+            "--functions_definition",
+            json.dumps([function_data(), function_data()]).encode(),
+            "Duplicate function name",
+        ),
+        (
+            "--functions_definition",
+            json.dumps([function_data(parameter={})]).encode(),
+            "is missing its type",
+        ),
+        (
+            "--functions_definition",
+            json.dumps([function_data(parameter={"type": "unknown"})]).encode(),
+            "has unsupported type",
+        ),
+    ],
+)
+def test_invalid_input_fails_before_model_load(
+    target: str,
+    payload: bytes,
+    message: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Reject invalid input with a filename and no model initialization."""
+    import src.main as app
+
+    def fail_if_loaded() -> None:
+        pytest.fail("The model was initialized before validating the input")
+
+    path = tmp_path / "invalid.json"
+    path.write_bytes(payload)
+    monkeypatch.setattr(app, "Small_LLM_Model", fail_if_loaded)
+    monkeypatch.setattr(
+        sys, "argv",
+        ["src", target, str(path), "--output", str(tmp_path / "out.json")],
+    )
+
+    with pytest.raises(SystemExit) as exc_info:
+        app.main()
+
+    assert exc_info.value.code == 2
+    stderr = capsys.readouterr().err
+    assert str(path) in stderr
+    assert message in stderr
+
+
+def test_empty_value_requests_and_zero_arg_functions(tmp_path: Path) -> None:
+    """Allow meaningful prompts and a function with no parameters."""
+    prompts = tmp_path / "prompts.json"
+    functions = tmp_path / "functions.json"
+    prompts.write_text(json.dumps([{"prompt": "Echo the empty string"}]))
+    functions.write_text(json.dumps([function_data()]))
+
+    assert val_prompt(prompts)[0].prompt == "Echo the empty string"
+    assert val_functions(functions)[0].parameters == {}
