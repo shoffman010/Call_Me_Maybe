@@ -1,11 +1,13 @@
 from collections.abc import Callable
 from enum import Enum, auto
 import json
+import math
 
 
 TYPE_VALIDATORS: dict[str, Callable[[object], bool]] = {
     "string": lambda value: isinstance(value, str),
-    "number": lambda value: type(value) in (int, float),
+    "number": lambda value: type(value) is int
+    or (type(value) is float and math.isfinite(value)),
     "integer": lambda value: type(value) is int,
     "boolean": lambda value: type(value) is bool,
     "null": lambda value: value is None,

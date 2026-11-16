@@ -224,3 +224,14 @@ def test_unsupported_schema_type_raises_error() -> None:
         match="Unsupported type",
     ):
         validate_arguments({"value": 42}, schema)
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), -float("inf")])
+def test_non_finite_numbers_are_rejected(value: float) -> None:
+    """Reject non-finite values for a JSON number parameter."""
+    assert not validate_arguments({"n": value}, {"n": {"type": "number"}})
+
+
+def test_large_integer_is_valid_as_a_number() -> None:
+    """Validate integers without converting them to floating point."""
+    assert validate_arguments({"n": 10**400}, {"n": {"type": "number"}})
