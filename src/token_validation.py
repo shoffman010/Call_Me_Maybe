@@ -17,20 +17,31 @@ TYPE_VALIDATORS: dict[str, Callable[[object], bool]] = {
 class StringState(Enum):
     EXPECT_QUOTE = auto()
     IN_STRING = auto()
+    AFTER_BACKSLASH = auto()
     COMPLETE = auto()
 
 
-def advance_string(state: StringState, char: str) -> StringState | None:
-    """Consume one character and return the next state."""
+SIMPLE_ESCAPES = {'"', "\\", "/", "b", "f", "n", "r", "t"}
+
+
+def advance_string(state: StringState, token: str) -> StringState | None:
+    """Consume one character and return the next state, or None to reject."""
     if state is StringState.EXPECT_QUOTE:
-        if char == '"':
+        if token == '"':
             return StringState.IN_STRING
         return None
 
     if state is StringState.IN_STRING:
-        if char == '"':
+        if token == '"':
             return StringState.COMPLETE
-        if char != "\\" and ord(char) >= 32:
+        if token == "\\":
+            return StringState.AFTER_BACKSLASH
+        if ord(token) >= 32:
+            return StringState.IN_STRING
+        return None
+
+    if state is StringState.AFTER_BACKSLASH:
+        if token in SIMPLE_ESCAPES:
             return StringState.IN_STRING
 
     return None
