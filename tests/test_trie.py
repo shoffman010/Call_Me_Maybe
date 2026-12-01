@@ -3,6 +3,7 @@ from pathlib import Path
 from src.args_json_validator import val_functions
 from src.trie import TrieNode, advance_node, insert
 
+
 def collect_names(
     node: TrieNode,
     prefix: str = "",
@@ -16,6 +17,7 @@ def collect_names(
         names.update(collect_names(child, prefix + char))
 
     return names
+
 
 def test_collect_names_only_returns_terminal_paths() -> None:
     root = TrieNode()

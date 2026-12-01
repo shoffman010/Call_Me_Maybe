@@ -188,7 +188,9 @@ def function_data(
         ),
         (
             "--functions_definition",
-            json.dumps([function_data(parameter={"type": "unknown"})]).encode(),
+            json.dumps(
+                [function_data(parameter={"type": "unknown"})]
+            ).encode(),
             "has unsupported type",
         ),
     ],
@@ -267,7 +269,9 @@ def test_runtime_errors_have_cli_diagnostics(
     elif stage == "generation":
         model.encode.side_effect = RuntimeError("No valid token")
     else:
-        monkeypatch.setattr(app, "generate_outputs", Mock(return_value=Output()))
+        monkeypatch.setattr(
+            app, "generate_outputs", Mock(return_value=Output())
+        )
 
     monkeypatch.setattr(app, "Small_LLM_Model", model_factory)
     monkeypatch.setattr(sys, "argv", ["src", "--output", str(output_path)])
@@ -284,7 +288,9 @@ def test_runtime_errors_have_cli_diagnostics(
         assert not output_path.exists()
 
 
-def test_non_finite_output_cannot_replace_existing_file(tmp_path: Path) -> None:
+def test_non_finite_output_cannot_replace_existing_file(
+    tmp_path: Path,
+) -> None:
     """Reject non-finite nested values before opening the destination."""
     from src.output import Output
 
