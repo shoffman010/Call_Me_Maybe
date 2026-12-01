@@ -20,7 +20,7 @@ def encode_input_func(
         "Select the best matching function from the definitions.\n"
         f"Available functions:{function_def}\n"
         f"User request: {prompt.prompt}\n"
-        "Respond with exactly one function name from the definitions.\n"
+        "Respond with exactly one function name followed by a newline.\n"
         "Do not include explanations or JSON formatting.\n"
         "Function name: "
     )

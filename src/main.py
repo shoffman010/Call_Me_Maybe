@@ -63,11 +63,12 @@ def generate_outputs(
         # Stage 1: generate a function name constrained by the trie.
         encoded = encode_input_func(model, functions, prompt)
         input_ids: list[int] = encoded[0].tolist()
-        generated_ids: list[int] = []
+        name_parts: list[str] = []
         current_node = func_name_trie
+        finished = False
 
         max_name_tokens = max(len(function.name) for function in functions)
-        for _ in range(max_name_tokens):
+        for _ in range(max_name_tokens + 1):
             logits = model.get_logits_from_input_ids(input_ids)
             candidates = sorted(
                 range(len(logits)),
@@ -77,22 +78,37 @@ def generate_outputs(
 
             for token_id in candidates:
                 token_text = model.decode([token_id])
-                next_node = advance_node(current_node, token_text)
+                if not token_text:
+                    continue
 
-                if next_node is not None:
-                    input_ids.append(token_id)
-                    generated_ids.append(token_id)
-                    current_node = next_node
-                    break
+                name_part, newline, trailing_text = token_text.partition("\n")
+                if trailing_text:
+                    continue
+
+                next_node = current_node
+                if name_part:
+                    next_node = advance_node(current_node, name_part)
+                    if next_node is None:
+                        continue
+
+                if newline and not next_node.is_terminal:
+                    continue
+
+                # Commit the token only after checking all its characters.
+                input_ids.append(token_id)
+                name_parts.append(name_part)
+                current_node = next_node
+                finished = bool(newline)
+                break
             else:
                 raise RuntimeError("No valid function-name token found")
 
-            if current_node.is_terminal:
+            if finished:
                 break
         else:
             raise RuntimeError("Function name not completed")
 
-        gen_func = model.decode(generated_ids)
+        gen_func = "".join(name_parts)
         print("Selected function:", gen_func)
 
         selected_function = next(
@@ -187,7 +203,7 @@ def generate_outputs(
                 f"Invalid arguments for {gen_func}: {gen_params}"
             )
 
-        print("Validated parameters:", gen_params)
+        print("Validated parameters:", gen_params, "\n")
 
         output_json.add_output(prompt.prompt, gen_func, gen_params)
 

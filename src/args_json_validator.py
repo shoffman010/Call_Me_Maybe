@@ -42,6 +42,8 @@ def val_functions(json_path: Path) -> list[Function]:
     for index, function in enumerate(valid_functions, start=1):
         if not function.name.strip():
             raise ValueError(f"Function {index} must have a non-blank name")
+        if "\n" in function.name:
+            raise ValueError(f"Function {index} name must not contain a newline")
         if function.name in names:
             raise ValueError(f"Duplicate function name: {function.name!r}")
         names.add(function.name)
