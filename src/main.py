@@ -1,7 +1,6 @@
 import json
 
 from llm_sdk import Small_LLM_Model
-from .output import Output
 
 from .args_json_validator import (
     Function,
@@ -10,12 +9,18 @@ from .args_json_validator import (
     val_functions,
     val_prompt,
 )
-from .token_validation import json_object_complete, validate_arguments, string_object_status
-from .tokenize import encode_input_func, encode_input_params
+from .output import Output
+from .token_validation import (
+    json_object_complete,
+    string_object_status,
+    validate_arguments,
+)
+from .tokenize import ModelSDK, encode_input_func, encode_input_params
 from .trie import TrieNode, advance_node, insert
 
 
 def main() -> None:
+    """Validate CLI inputs, generate function calls, and write the results."""
     parser = arg_parser()
     args = parser.parse_args()
 
@@ -30,7 +35,7 @@ def main() -> None:
         parser.error(f"{args.functions_definition}: {err}")
 
     try:
-        model = Small_LLM_Model()
+        model: ModelSDK = Small_LLM_Model()
     except Exception as err:
         parser.exit(1, f"Could not load the model: {err}\n")
 
@@ -46,7 +51,7 @@ def main() -> None:
 
 
 def generate_outputs(
-    model: Small_LLM_Model,
+    model: ModelSDK,
     prompts: list[Prompt],
     functions: list[Function],
 ) -> Output:
@@ -87,9 +92,10 @@ def generate_outputs(
 
                 next_node = current_node
                 if name_part:
-                    next_node = advance_node(current_node, name_part)
-                    if next_node is None:
+                    advanced_node = advance_node(current_node, name_part)
+                    if advanced_node is None:
                         continue
+                    next_node = advanced_node
 
                 if newline and not next_node.is_terminal:
                     continue

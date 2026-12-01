@@ -17,6 +17,8 @@ TYPE_VALIDATORS: dict[str, Callable[[object], bool]] = {
 
 
 class StringState(Enum):
+    """Name the states for consuming a JSON string one character at a time."""
+
     EXPECT_QUOTE = auto()
     IN_STRING = auto()
     AFTER_BACKSLASH = auto()
@@ -47,6 +49,7 @@ def advance_string(state: StringState, token: str) -> StringState | None:
             return StringState.IN_STRING
 
     return None
+
 
 def string_object_status(text: str, key: str) -> str:
     """Check a compact JSON object with one string parameter."""
@@ -82,6 +85,7 @@ def string_object_status(text: str, key: str) -> str:
 
 
 def json_object_complete(text: str) -> bool:
+    """Detect a closed top-level object while ignoring braces in strings."""
     depth = 0
     started = False
     in_string = False
@@ -117,6 +121,7 @@ def validate_arguments(
     arguments: dict[str, object],
     schema: dict[str, dict[str, str]],
 ) -> bool:
+    """Check that the argument names and values match the function schema."""
     if arguments.keys() != schema.keys():
         return False
 

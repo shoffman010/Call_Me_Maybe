@@ -1,19 +1,44 @@
 from collections.abc import Iterable
-
-# import json  # Needed by the new parameter prompt below.
-
-from torch import Tensor
-
-from llm_sdk import Small_LLM_Model
+from typing import Protocol
 
 from .args_json_validator import Function, Prompt
 
 
+class TokenIdRow(Protocol):
+    """Describe the encoded row operation used to obtain token IDs."""
+
+    def tolist(self) -> list[int]:
+        """Return the token IDs in this row."""
+
+
+class EncodedInput(Protocol):
+    """Describe row access on the SDK's batched token IDs."""
+
+    def __getitem__(self, index: int, /) -> TokenIdRow:
+        """Return the token ID row at the given batch index."""
+
+
+class ModelSDK(Protocol):
+    """Describe the public SDK methods used during generation."""
+
+    def encode(self, text: str, /) -> EncodedInput:
+        """Encode prompt text as a batch of token IDs."""
+
+    def decode(self, ids: list[int], /) -> str:
+        """Decode token IDs into text."""
+
+    def get_logits_from_input_ids(
+        self, input_ids: list[int], /
+    ) -> list[float]:
+        """Return next-token scores indexed by token ID."""
+
+
 def encode_input_func(
-    model: Small_LLM_Model,
+    model: ModelSDK,
     function_def: Iterable[Function],
     prompt: Prompt,
-) -> Tensor:
+) -> EncodedInput:
+    """Encode the user prompt and function definitions for name selection."""
     function_def = list(function_def)
     model_input = (
         "You are a function-calling assistant.\n"
@@ -28,10 +53,11 @@ def encode_input_func(
 
 
 def encode_input_params(
-    model: Small_LLM_Model,
+    model: ModelSDK,
     prompt: Prompt,
     selected_function: Function,
-) -> Tensor:
+) -> EncodedInput:
+    """Encode the user prompt and selected schema for argument generation."""
     if {"source_string", "regex", "replacement"}.issubset(
         selected_function.parameters
     ):
