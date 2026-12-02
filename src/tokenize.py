@@ -67,8 +67,10 @@ def encode_input_params(
             f"Return only a JSON object with string keys {keys}. "
             "The regex should match each occurrence individually. "
             "The replacement is the exact text inserted at one match. "
-            "Resolve named symbols to the symbol itself, and preserve "
-            "quoted literals."
+            "Preserve quoted literals. A named symbol means one character "
+            "per match unless the user specifies a repeat count. "
+            'For example, replacing vowels with asterisks uses "*". '
+            "Start the response with an opening brace."
         )
         # Qwen3 chat format with thinking disabled.
         return model.encode(

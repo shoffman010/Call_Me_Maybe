@@ -9,13 +9,45 @@ from unittest.mock import Mock
 from llm_sdk import Small_LLM_Model
 
 from src.args_json_validator import Prompt, val_functions
-from src.token_validation import json_object_complete
 from src.tokenize import encode_input_params
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "Programming is fun"
 EXPECTED = "Pr*gr*mm*ng *s f*n"
+
+
+def has_closed_object(text: str) -> bool:
+    """Detect a closed top-level object while ignoring braces in strings."""
+    depth = 0
+    started = False
+    in_string = False
+    escaped = False
+
+    for char in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+            continue
+
+        if char == '"':
+            in_string = True
+        elif char == "{":
+            depth += 1
+            started = True
+        elif char == "}":
+            depth -= 1
+            if depth < 0:
+                return False
+
+            if started and depth == 0:
+                return True
+
+    return False
 
 
 def trace_generation(model: Small_LLM_Model, label: str, prompt: str) -> str:
@@ -36,7 +68,7 @@ def trace_generation(model: Small_LLM_Model, label: str, prompt: str) -> str:
         input_ids.append(chosen)
         generated_ids.append(chosen)
         text = model.decode(generated_ids)
-        if json_object_complete(text):
+        if has_closed_object(text):
             break
     print(f"Generated: {text!r}", flush=True)
     return text
