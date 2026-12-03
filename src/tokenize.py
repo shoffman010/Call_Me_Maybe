@@ -18,6 +18,25 @@ class EncodedInput(Protocol):
         """Return the token ID row at the given batch index."""
 
 
+class TextEncoder[Encoded](Protocol):
+    """Describe the encoder used to turn a rendered prompt into token IDs."""
+
+    def encode(self, text: str, /) -> Encoded:
+        """Encode a rendered prompt."""
+
+
+class SDKPromptEncoder:
+    """Adapt the SDK's batched output to the app's flat token-ID interface."""
+
+    def __init__(self, encoder: TextEncoder[EncodedInput]) -> None:
+        """Store the default SDK encoder."""
+        self.encoder = encoder
+
+    def encode(self, text: str) -> list[int]:
+        """Unwrap the one encoded tensor row into token IDs."""
+        return self.encoder.encode(text)[0].tolist()
+
+
 class ModelSDK(Protocol):
     """Describe the public SDK methods used during generation."""
 
@@ -33,11 +52,11 @@ class ModelSDK(Protocol):
         """Return next-token scores indexed by token ID."""
 
 
-def encode_input_func(
-    model: ModelSDK,
+def encode_input_func[Encoded](
+    encoder: TextEncoder[Encoded],
     function_def: Iterable[Function],
     prompt: Prompt,
-) -> EncodedInput:
+) -> Encoded:
     """Encode the user prompt and function definitions for name selection."""
     function_def = list(function_def)
     model_input = (
@@ -49,14 +68,14 @@ def encode_input_func(
         "Do not include explanations or JSON formatting.\n"
         "Function name: "
     )
-    return model.encode(model_input)
+    return encoder.encode(model_input)
 
 
-def encode_input_params(
-    model: ModelSDK,
+def encode_input_params[Encoded](
+    encoder: TextEncoder[Encoded],
     prompt: Prompt,
     selected_function: Function,
-) -> EncodedInput:
+) -> Encoded:
     """Encode the user prompt and selected schema for argument generation."""
     if {"source_string", "regex", "replacement"}.issubset(
         selected_function.parameters
@@ -73,7 +92,7 @@ def encode_input_params(
             "Start the response with an opening brace."
         )
         # Qwen3 chat format with thinking disabled.
-        return model.encode(
+        return encoder.encode(
             f"<|im_start|>system\n{system}<|im_end|>\n"
             f"<|im_start|>user\n{prompt.prompt}<|im_end|>\n"
             "<|im_start|>assistant\n<think>\n\n</think>\n\n"
@@ -94,4 +113,4 @@ def encode_input_params(
         "JSON arguments:\n"
     )
 
-    return model.encode(model_input)
+    return encoder.encode(model_input)

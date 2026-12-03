@@ -118,6 +118,9 @@ dependencies = [
 ]
 
 [package.dev-dependencies]
+bonus = [
+    { name = "regex" },
+]
 dev = [
     { name = "flake8" },
     { name = "mypy" },
@@ -132,6 +135,7 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
+bonus = [{ name = "regex", specifier = ">=2026.9.29" }]
 dev = [
     { name = "flake8", specifier = ">=7.4.1" },
     { name = "mypy", specifier = ">=2.4.0" },

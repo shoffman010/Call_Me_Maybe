@@ -13,7 +13,10 @@ from src.args_json_validator import Function, Prompt
 from src.main import generate_outputs
 
 
-def test_invalid_tokens_are_skipped_before_generation(tmp_path: Path) -> None:
+@pytest.mark.parametrize("use_custom", [False, True])
+def test_invalid_tokens_are_skipped_before_generation(
+    tmp_path: Path, use_custom: bool,
+) -> None:
     """Reject wrong types, keys, and suffixes without committing their IDs."""
     tokens = [
         "fn_label\n",
@@ -54,7 +57,16 @@ def test_invalid_tokens_are_skipped_before_generation(tmp_path: Path) -> None:
         parameters={"count": {"type": "integer"}, "label": {"type": "string"}},
         returns={"type": "null"},
     )
-    output = generate_outputs(model, [prompt], [function])
+    custom = Mock() if use_custom else None
+    if custom is not None:
+        custom.encode.side_effect = [[name_prefix], [argument_prefix]]
+        model.encode.side_effect = AssertionError("Unexpected SDK encode")
+    output = generate_outputs(
+        model, [prompt], [function], prompt_encoder=custom
+    )
+    if custom is not None:
+        assert custom.encode.call_count == 2
+        model.encode.assert_not_called()
     output_path = tmp_path / "output.json"
     output.make_json_file(output_path)
 

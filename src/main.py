@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 from llm_sdk import Small_LLM_Model
 
@@ -12,7 +13,13 @@ from .args_json_validator import (
 )
 from .output import Output
 from .token_validation import validate_arguments
-from .tokenize import ModelSDK, encode_input_func, encode_input_params
+from .tokenize import (
+    ModelSDK,
+    SDKPromptEncoder,
+    TextEncoder,
+    encode_input_func,
+    encode_input_params,
+)
 from .trie import TrieNode, advance_node, insert
 
 
@@ -39,8 +46,17 @@ def main() -> None:
     except Exception as err:
         parser.exit(1, f"Could not load the model: {err}\n")
 
+    encoder: TextEncoder[list[int]] | None = None
+    if args.custom_tokenizer:
+        try:
+            encoder = _load_custom_prompt_encoder(model)
+        except Exception as err:
+            parser.exit(1, f"Could not load custom tokenizer: {err}\n")
+
     try:
-        output_json = generate_outputs(model, prompts, functions)
+        output_json = generate_outputs(
+            model, prompts, functions, prompt_encoder=encoder
+        )
     except Exception as err:
         parser.exit(1, f"Could not generate function calls: {err}\n")
 
@@ -50,12 +66,27 @@ def main() -> None:
         parser.exit(1, f"Could not write output to {args.output}: {err}\n")
 
 
+def _load_custom_prompt_encoder(model: ModelSDK) -> TextEncoder[list[int]]:
+    """Load the Qwen assets provided by the SDK, with no encoding fallback."""
+    from .bpe_tokenizer import QwenBPETokenizer
+
+    accessor = getattr(model, "get_path_to_tokenizer_file", None)
+    if not callable(accessor):
+        raise RuntimeError("The installed SDK does not expose tokenizer.json")
+    return QwenBPETokenizer.from_file(Path(accessor()))
+
+
 def generate_outputs(
     model: ModelSDK,
     prompts: list[Prompt],
     functions: list[Function],
+    *,
+    prompt_encoder: TextEncoder[list[int]] | None = None,
 ) -> Output:
     """Select a function, generate its arguments, and collect each call."""
+    if prompt_encoder is None:
+        prompt_encoder = SDKPromptEncoder(model)
+
     name_trie = TrieNode()
     for function in functions:
         insert(name_trie, function.name)
@@ -64,11 +95,15 @@ def generate_outputs(
     for prompt in prompts:
         print("Prompt:", prompt.prompt)
 
-        function = _select_function(model, prompt, functions, name_trie)
+        function = _select_function(
+            model, prompt_encoder, prompt, functions, name_trie
+        )
         print("Selected function:", function.name)
         print("Parameter schema:", function.parameters)
 
-        arguments = _generate_arguments(model, prompt, function)
+        arguments = _generate_arguments(
+            model, prompt_encoder, prompt, function
+        )
         print("Validated parameters:", arguments, "\n")
 
         output.add_output(prompt.prompt, function.name, arguments)
@@ -78,12 +113,13 @@ def generate_outputs(
 
 def _select_function(
     model: ModelSDK,
+    prompt_encoder: TextEncoder[list[int]],
     prompt: Prompt,
     functions: list[Function],
     name_trie: TrieNode,
 ) -> Function:
     """Generate a trie-constrained name and resolve it to a definition."""
-    input_ids = encode_input_func(model, functions, prompt)[0].tolist()
+    input_ids = encode_input_func(prompt_encoder, functions, prompt)
     max_name_chars = max(len(function.name) for function in functions)
     name = _generate_function_name(model, input_ids, name_trie, max_name_chars)
 
@@ -137,11 +173,12 @@ def _generate_function_name(
 
 def _generate_arguments(
     model: ModelSDK,
+    prompt_encoder: TextEncoder[list[int]],
     prompt: Prompt,
     function: Function,
 ) -> dict[str, object]:
     """Accept only tokens that leave a valid prefix of the argument object."""
-    input_ids = encode_input_params(model, prompt, function)[0].tolist()
+    input_ids = encode_input_params(prompt_encoder, prompt, function)
     generated_ids: list[int] = []
     generated_text = ""
     decoder = ArgumentDecoder(function.parameters)

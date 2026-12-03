@@ -9,6 +9,7 @@ dependencies = [
 ]
 
 [dependency-groups]
+bonus = ["regex>=2026.9.29"]
 dev = [
     "flake8>=7.4.1",
     "mypy>=2.4.0",
@@ -30,3 +31,7 @@ exclude = ["^llm_sdk/", "^tests/"]
 [[tool.mypy.overrides]]
 module = ["llm_sdk", "llm_sdk.*"]
 follow_imports = "skip"
+
+[[tool.mypy.overrides]]
+module = ["regex", "regex.*"]
+ignore_missing_imports = true

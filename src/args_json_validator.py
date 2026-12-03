@@ -75,7 +75,7 @@ def arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         usage="uv run python -m src --functions_definition "
         "<function_definition_file> --input <input_file> "
-        "--output <output_file>"
+        "--output <output_file> [--custom-tokenizer]"
     )
     parser.add_argument(
         "--functions_definition",
@@ -94,5 +94,10 @@ def arg_parser() -> argparse.ArgumentParser:
         type=Path,
         default=data_dir / "output" / "function_calling_results.json",
         help="Path to the generated calls JSON file",
+    )
+    parser.add_argument(
+        "--custom-tokenizer",
+        action="store_true",
+        help="Use the bonus Python BPE encoder for input prompts",
     )
     return parser
