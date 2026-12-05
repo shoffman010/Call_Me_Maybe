@@ -29,7 +29,7 @@ install:
 
 run:
 	@mkdir -p "$(dir $(OUTPUT))"
-	$(UV) run --locked $(PYTHON) -m src \
+	@$(UV) run --locked $(PYTHON) -m src \
 		--functions_definition "$(FUNCTIONS)" \
 		--input "$(INPUT)" \
 		--output "$(OUTPUT)"

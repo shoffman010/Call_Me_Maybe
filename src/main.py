@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from time import perf_counter
 
 from llm_sdk import Small_LLM_Model
 
@@ -20,14 +21,23 @@ from .prompt_encoding import (
     encode_input_func,
     encode_input_params,
 )
+from .run_display import RunDisplay
 from .trie import TrieNode, advance_node, insert
 
 
 MAX_ARGUMENT_TOKENS = 128
+MODEL_NAME = "Qwen/Qwen3-0.6B"
 
 
-def main() -> None:
+class ArgumentGenerationError(RuntimeError):
+    """The constrained decoder could not produce valid arguments."""
+
+
+def main(
+    *, showcase: bool = True, started_at: float | None = None,
+) -> None:
     """Validate CLI inputs, generate function calls, and write the results."""
+    started_at = perf_counter() if started_at is None else started_at
     parser = arg_parser()
     args = parser.parse_args()
 
@@ -41,10 +51,14 @@ def main() -> None:
     except (ValueError, OSError) as err:
         parser.error(f"{args.functions_definition}: {err}")
 
+    display = RunDisplay(len(prompts), len(functions)) if showcase else None
+
     try:
-        model: ModelSDK = Small_LLM_Model()
+        model: ModelSDK = Small_LLM_Model(model_name=MODEL_NAME)
     except Exception as err:
         parser.exit(1, f"Could not load the model: {err}\n")
+    if display is not None:
+        display.model_ready(MODEL_NAME.rsplit("/", 1)[-1])
 
     encoder: TextEncoder[list[int]] | None = None
     if args.custom_tokenizer:
@@ -55,7 +69,8 @@ def main() -> None:
 
     try:
         output_json = generate_outputs(
-            model, prompts, functions, prompt_encoder=encoder
+            model, prompts, functions, prompt_encoder=encoder,
+            display=display,
         )
     except Exception as err:
         parser.exit(1, f"Could not generate function calls: {err}\n")
@@ -64,6 +79,10 @@ def main() -> None:
         output_json.make_json_file(args.output)
     except (OSError, TypeError, ValueError) as err:
         parser.exit(1, f"Could not write output to {args.output}: {err}\n")
+    if display is not None:
+        elapsed = perf_counter() - started_at
+        display.saved(args.output, len(output_json.calls))
+        display.runtime(elapsed)
 
 
 def _load_custom_prompt_encoder(model: ModelSDK) -> TextEncoder[list[int]]:
@@ -82,6 +101,7 @@ def generate_outputs(
     functions: list[Function],
     *,
     prompt_encoder: TextEncoder[list[int]] | None = None,
+    display: RunDisplay | None = None,
 ) -> Output:
     """Select a function, generate its arguments, and collect each call."""
     if prompt_encoder is None:
@@ -92,21 +112,34 @@ def generate_outputs(
         insert(name_trie, function.name)
 
     output = Output()
-    for prompt in prompts:
-        print("Prompt:", prompt.prompt)
+    for index, prompt in enumerate(prompts, start=1):
+        if display is None:
+            print("Prompt:", prompt.prompt)
+        else:
+            display.prompt(index, prompt.prompt)
 
         function = _select_function(
             model, prompt_encoder, prompt, functions, name_trie
         )
-        print("Selected function:", function.name)
-        print("Parameter schema:", function.parameters)
+        if display is None:
+            print("Selected function:", function.name)
+            print("Parameter schema:", function.parameters)
+        else:
+            display.function(function)
 
-        arguments = _generate_arguments(
-            model, prompt_encoder, prompt, function
-        )
-        print("Validated parameters:", arguments, "\n")
-
+        try:
+            arguments = _generate_arguments(
+                model, prompt_encoder, prompt, function
+            )
+        except ArgumentGenerationError:
+            if display is not None:
+                display.schema_result(matches=False)
+            raise
         output.add_output(prompt.prompt, function.name, arguments)
+        if display is None:
+            print("Validated parameters:", arguments, "\n")
+        else:
+            display.arguments(arguments)
 
     return output
 
@@ -200,9 +233,9 @@ def _generate_arguments(
                 return _parse_arguments(generated_text, function)
             break
         else:
-            raise RuntimeError("No valid parameter token found")
+            raise ArgumentGenerationError("No valid parameter token found")
 
-    raise RuntimeError("Parameter generation not completed")
+    raise ArgumentGenerationError("Parameter generation not completed")
 
 
 def _parse_arguments(text: str, function: Function) -> dict[str, object]:
@@ -210,13 +243,15 @@ def _parse_arguments(text: str, function: Function) -> dict[str, object]:
     try:
         arguments = json.loads(text)
     except json.JSONDecodeError as err:
-        raise RuntimeError("Generated parameters are invalid JSON") from err
+        raise ArgumentGenerationError(
+            "Generated parameters are invalid JSON"
+        ) from err
 
     if not isinstance(arguments, dict):
-        raise RuntimeError("Parameters must be a JSON object")
+        raise ArgumentGenerationError("Parameters must be a JSON object")
 
     if not validate_arguments(arguments, function.parameters):
-        raise RuntimeError(
+        raise ArgumentGenerationError(
             f"Invalid arguments for {function.name}: {arguments}"
         )
     return arguments

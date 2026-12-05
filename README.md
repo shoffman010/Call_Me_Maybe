@@ -41,7 +41,7 @@ Run `make` or `make help` to list the available recipes.
 | --- | --- |
 | `make help` | List the available commands. |
 | `make install` | Install the locked runtime and development dependencies with uv. |
-| `make run` | Run the application with the SDK's prompt encoder. |
+| `make run` | Generate calls with a per-prompt summary and an end-to-end runtime check. |
 | `make debug` | Run the application under Python's `pdb` debugger. |
 | `make token-trace` | Run the real model and pause after each accepted argument token. |
 | `make clean` | Remove generated caches, leaving the virtual environment and SDK in place. |
@@ -74,6 +74,10 @@ The debugger pauses only after an acceptance: enter `c` to see the next token
 or `q` to quit. Enter `candidates` to reprint the current list.
 
 ## Example usage
+
+`make run` reports elapsed time from Python startup through writing the
+output JSON, compared with the 15-minute mark. It does not impose
+a timeout or include dependency setup before Python starts.
 
 Run with all paths specified and inspect the resulting JSON:
 

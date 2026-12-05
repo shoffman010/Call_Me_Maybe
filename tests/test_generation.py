@@ -1,4 +1,3 @@
-import ast
 import json
 import re
 import subprocess
@@ -40,6 +39,12 @@ def generation_output(
         timeout=300,
     )
 
+    calls = json.loads(output_path.read_text(encoding="utf-8"))
+    assert calls == [{
+        "prompt": "What is the sum of 2 and 3?",
+        "name": "fn_add_numbers",
+        "parameters": {"a": 2, "b": 3},
+    }]
     return result.stdout
 
 
@@ -47,7 +52,7 @@ def test_function_name_generation(
     generation_output: str,
 ) -> None:
     assert re.search(
-        r"^Selected function: fn_add_numbers$",
+        r"^  Function:   fn_add_numbers$",
         generation_output,
         re.MULTILINE,
     )
@@ -57,13 +62,24 @@ def test_parameter_generation(
     generation_output: str,
 ) -> None:
     match = re.search(
-        r"^Validated parameters: (.*)$",
+        r"^  Arguments:  (.*)$",
         generation_output,
         re.MULTILINE,
     )
 
     assert match is not None
 
-    parameters = ast.literal_eval(match.group(1))
+    parameters = json.loads(match.group(1))
 
     assert parameters == {"a": 2, "b": 3}
+
+
+def test_run_showcase(generation_output: str) -> None:
+    assert generation_output.splitlines()[0] == "Call Me Maybe"
+    assert "[01/01]\n  Prompt:     " in generation_output
+    assert "What is the sum of 2 and 3?" in generation_output
+    assert "Required arguments: a (number), b (number)" in generation_output
+    assert "Arguments match the schema" in generation_output
+    assert "1 generated call saved to" in generation_output
+    assert "Calls were generated, not executed." in generation_output
+    assert "/ 15:00 (under 15 minutes)" in generation_output

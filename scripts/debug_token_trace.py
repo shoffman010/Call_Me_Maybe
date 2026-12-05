@@ -15,7 +15,8 @@ TRACE_LINES = {
     "if trial_text == generated_text:": "trial",
     'if status == "invalid":': "check",
     'if status == "complete":': "accept",
-    'raise RuntimeError("No valid parameter token found")': "exhausted",
+    ('raise ArgumentGenerationError("No valid parameter token found")'):
+        "exhausted",
 }
 
 
@@ -160,4 +161,4 @@ class TokenTrace(pdb.Pdb):
 
 
 if __name__ == "__main__":
-    TokenTrace().runcall(main)
+    TokenTrace().runcall(main, showcase=False)
