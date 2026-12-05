@@ -6,8 +6,10 @@ PYTHON ?= python
 FUNCTIONS ?= data/input/functions_definition.json
 INPUT ?= data/input/function_calling_tests.json
 OUTPUT ?= data/output/function_calls.json
+SHOWCASE_HTML ?= data/output/showcase.html
+SHOWCASE_OPEN ?= 1
 
-.PHONY: help install run debug token-trace clean lint lint-strict test check \
+.PHONY: help install run debug token-trace showcase clean lint lint-strict test check \
         quality
 
 help:
@@ -16,6 +18,7 @@ help:
 	@echo '  make run            Execute the application'
 	@echo '  make debug          Start the application with pdb'
 	@echo '  make token-trace    Show ranked candidates and pause on acceptance'
+	@echo '  make showcase       Open live inference and save a replay and log'
 	@echo '  make clean          Remove project-generated caches'
 	@echo '  make lint           Subject-required Flake8 and mypy checks'
 	@echo '  make lint-strict    Flake8 and strict mypy (optional subject target)'
@@ -47,6 +50,11 @@ token-trace:
 		--functions_definition "$(FUNCTIONS)" \
 		--input "$(INPUT)" \
 		--output "$(OUTPUT)"
+
+showcase:
+	@$(UV) run --locked $(PYTHON) -m scripts.showcase \
+		--input "$(INPUT)" --functions "$(FUNCTIONS)" \
+		--html "$(SHOWCASE_HTML)" $(if $(filter 0,$(SHOWCASE_OPEN)),--no-open)
 
 clean:
 	find . \( -name .git -o -name .venv -o -name llm_sdk \) -prune -o \

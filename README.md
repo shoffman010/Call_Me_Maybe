@@ -44,6 +44,7 @@ Run `make` or `make help` to list the available recipes.
 | `make run` | Generate calls with a per-prompt summary and an end-to-end runtime check. |
 | `make debug` | Run the application under Python's `pdb` debugger. |
 | `make token-trace` | Run the real model and pause after each accepted argument token. |
+| `make showcase` | Follow real model inference in the browser; save a replay and a log. |
 | `make clean` | Remove generated caches, leaving the virtual environment and SDK in place. |
 | `make lint` | Run Flake8 and the subject's required mypy checks. |
 | `make lint-strict` | Run Flake8 and `mypy --strict`. |
@@ -72,6 +73,39 @@ unchanged are skipped and marked 'not checked'. Candidates for a step
 share one model inference. Lower ranks after the winner aren't tried.
 The debugger pauses only after an acceptance: enter `c` to see the next token
 or `q` to quit. Enter `candidates` to reprint the current list.
+
+### Browser showcase
+
+Run `make showcase` to open a live browser view before model loading.
+It uses the same prompt and function files as `make run`. The browser
+shows the full selected function definition, measured model inference times,
+and the candidates accepted or rejected at each argument step. Uncheck
+**Follow live** to inspect past steps without pausing Qwen.
+
+You can pass your own files or run the shorter rejection demo:
+
+    make showcase INPUT=prompts.json FUNCTIONS=functions.json
+    make showcase INPUT=data/showcase/prompts.json \
+      FUNCTIONS=data/showcase/functions.json
+
+The run saves a self-contained offline replay to `data/output/showcase.html`
+and writes two inference logs as events happen: `data/output/showcase.inference.log`
+for a readable record of prompts, scoring, and token decisions, and `data/output/showcase.events.jsonl`
+for structured data. `generation_complete.runtime_ms` measures wall-clock time
+from showcase startup through the last validated argument output. It includes
+model initialization and generation, not writing the replay or waiting for the
+browser server to stop. The live view and replay show the same full runtime.
+
+In another terminal, `tail -f data/output/showcase.inference.log`
+follows the log during inference. The replay and log contain the original
+prompts and generated data, so review them before sharing.
+
+Once the run finishes, **Open replay** opens the offline copy without a
+download. **Download replay**, **Download log**, and **Download JSONL** work in that tab
+after Ctrl+C stops the private loopback server, if browser downloads are
+allowed. You can always open the saved files directly.
+Use `SHOWCASE_OPEN=0` if you prefer opening the live URL yourself, or
+`SHOWCASE_HTML=path.html` to choose the replay path; the log is saved beside it.
 
 ## Example usage
 

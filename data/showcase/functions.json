@@ -1,0 +1,17 @@
+[
+  {
+    "name": "fn_add_numbers",
+    "description": "Add two numbers together and return their sum.",
+    "parameters": {
+      "a": {"type": "number"},
+      "b": {"type": "number"}
+    },
+    "returns": {"type": "number"}
+  },
+  {
+    "name": "fn_ping",
+    "description": "Ping the service without arguments.",
+    "parameters": {},
+    "returns": {"type": "null"}
+  }
+]

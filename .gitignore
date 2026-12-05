@@ -18,6 +18,8 @@ __pycache__/
 
 # Generated project output
 data/output/
+*.events.jsonl
+*.inference.log
 
 # Local secrets
 .env

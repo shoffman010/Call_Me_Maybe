@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Call Me Maybe | Generation replay</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --canvas: #111019; --panel: #1b1925; --well: #13121b;
+      --line: #393548; --fg: #f9f5ff; --muted: #bbb4cc;
+      --mint: #a7f4cc; --peach: #ffb79b; --purple: #c9b8ff;
+      --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--canvas); color: var(--fg);
+      font: 16px/1.5 system-ui, sans-serif;
+    }
+    main { max-width: 1330px; margin: auto; padding: 38px clamp(16px,4vw,48px); }
+    header { display: flex; flex-wrap: wrap; align-items: end;
+             justify-content: space-between; gap: 14px; margin-bottom: 26px; }
+    .eyebrow {
+      margin: 0; color: var(--purple); font: 12px/1.4 var(--mono);
+      letter-spacing: .12em; text-transform: uppercase;
+    }
+    h1 { margin: 5px 0; font-size: clamp(42px,8vw,92px); line-height: .96;
+         letter-spacing: -.075em; }
+    h2 { font-size: 19px; margin: 0 0 10px; }
+    h3 { margin: 0 0 8px; color: var(--muted); font: 13px/1.4 var(--mono); }
+    p { margin: 0; }
+    .muted, .meta { color: var(--muted); }
+    .meta { font: 13px/1.5 var(--mono); }
+    .grid { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.4fr);
+            gap: 16px; }
+    .panel { min-width: 0; border: 1px solid var(--line); border-radius: 17px;
+             padding: clamp(14px,2.4vw,24px); background: var(--panel); }
+    .block + .block { margin-top: 20px; }
+    #prompt { font-weight: 650; font-size: clamp(20px,3vw,30px);
+              line-height: 1.25; overflow-wrap: anywhere; }
+    #functionName { color: var(--purple); font: bold 16px/1.5 var(--mono);
+                    overflow-wrap: anywhere; }
+    #definition { max-height: 340px; overflow: auto; }
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+    .chip, .tag {
+      display: inline-block; padding: 3px 9px; border: 1px solid var(--line);
+      border-radius: 999px; font: 12px/1.5 var(--mono); color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    .chip.active, .accepted { color: var(--mint); border-color: #3a745c; }
+    .rejected { color: var(--peach); }
+    pre { margin: 0; min-height: 48px; color: var(--fg); padding: 11px 12px;
+          background: var(--well); border: 1px solid var(--line);
+          border-radius: 9px; font: 14px/1.45 var(--mono);
+          white-space: pre-wrap; overflow-wrap: anywhere; }
+    mark { background: #24543f; color: #e1fff0; border-radius: 3px; }
+    .prefix-grid { display: grid; grid-template-columns: 1fr 1fr;
+                   gap: 10px; margin-bottom: 16px; }
+    .prefix-grid > div { min-width: 0; }
+    .prefix-grid pre { max-height: 230px; overflow: auto; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center;
+               gap: 8px; margin-bottom: 15px; }
+    .toolbar .meta { margin-left: auto; }
+    button, select {
+      font: 600 14px/1.3 system-ui, sans-serif;
+      border: 1px solid var(--line); border-radius: 8px; padding: 8px 11px;
+      background: var(--well); color: var(--fg); cursor: pointer;
+    }
+    button:hover:not(:disabled), select:hover { border-color: var(--purple); }
+    button:disabled { opacity: .43; cursor: default; }
+    button.primary { background: var(--mint); color: #10251b; }
+    button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--purple); outline-offset: 3px;
+    }
+    #whichCall { max-width: 100%; }
+    #scrub { display: block; width: 100%; margin: 0 0 15px;
+             accent-color: var(--mint); }
+    .table-wrap { max-height: 300px; overflow: auto; border: 1px solid var(--line);
+                  border-radius: 9px; background: var(--well); }
+    table { width: 100%; border-collapse: separate; border-spacing: 0;
+            text-align: left; font: 13px/1.45 var(--mono); }
+    caption { position: absolute; width: 1px; height: 1px; overflow: hidden;
+              clip-path: inset(50%); }
+    th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); position: sticky; top: 0; z-index: 1;
+         background: var(--panel); white-space: nowrap; }
+    td { vertical-align: top; overflow-wrap: anywhere; }
+    td:nth-child(3) { min-width: 65px; white-space: pre-wrap; }
+    tfoot td { position: sticky; bottom: 0; background: #182b25;
+               color: var(--mint); border-bottom: 0; }
+    summary { cursor: pointer; color: var(--purple); font-weight: 650; }
+    details pre { margin-top: 10px; }
+    .note { margin-top: 12px; color: var(--muted); font-size: 13px; }
+    [hidden] { display: none !important; }
+    .live { margin-bottom: 16px; }
+    .live-head { display: flex; flex-wrap: wrap; align-items: center;
+                 justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+    .live-head h2 { margin: 0; }
+    .live-options { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+    .live-options a { color: var(--mint); }
+    #liveStatus { font-family: var(--mono); color: var(--mint); }
+    .live-log { list-style: none; padding: 0; margin: 9px 0 0;
+                color: var(--muted); font: 13px/1.45 var(--mono); }
+    .live-log li { border-top: 1px solid var(--line); padding: 3px 0; }
+    #follow { accent-color: var(--mint); }
+
+    @media (max-width: 850px) { .grid { grid-template-columns: 1fr; } }
+    @media (max-width: 460px) {
+      main { padding-inline: 12px; }
+      .prefix-grid { grid-template-columns: 1fr; }
+      .toolbar .meta { margin-left: 0; }
+      table { min-width: 490px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <p class="eyebrow">Constrained function calling · live run replay</p>
+        <h1>Call Me Maybe</h1>
+      </div>
+      <div>
+        <p class="meta" id="model"></p>
+        <p class="meta" id="runtime" hidden></p>
+      </div>
+    </header>
+    <section class="panel live" id="livePane" aria-labelledby="liveHeading" hidden>
+      <div class="live-head">
+        <h2 id="liveHeading">Live model run</h2>
+        <div class="live-options">
+          <label><input id="follow" type="checkbox" checked> Follow live</label>
+          <a id="openReplay" target="_blank" rel="noopener" hidden>Open replay</a>
+          <a id="offline" download="showcase.html" hidden>Download replay</a>
+          <a id="eventLog" download="showcase.inference.log" hidden>Download log</a>
+          <a id="rawLog" download="showcase.events.jsonl" hidden>Download JSONL</a>
+        </div>
+      </div>
+      <p id="liveStatus" aria-live="polite">Waiting for the local model…</p>
+      <p class="note" id="livePrompt"></p>
+      <p class="meta" id="lastInference"></p>
+      <ol class="live-log" id="liveLog" aria-label="Recent inference events"></ol>
+      <p class="note">Pausing follow only pauses the view. Qwen keeps running.</p>
+    </section>
+    <div class="grid" id="replayGrid">
+      <section class="panel" aria-labelledby="selectedHeading">
+        <div class="block">
+          <h2 id="selectedHeading">Prompt &amp; selected function</h2>
+          <select id="whichCall" aria-label="Choose a recorded prompt"></select>
+        </div>
+        <div class="block">
+          <h3>Prompt</h3>
+          <p id="prompt"></p>
+        </div>
+        <div class="block">
+          <h3>Function</h3>
+          <p id="functionName"></p>
+          <div class="chips" id="parameters" aria-label="Parameter types"></div>
+        </div>
+        <div class="block">
+          <h3>Full function definition</h3>
+          <pre id="definition"></pre>
+          <p class="note">The return type is part of the definition. Calls are
+            generated and validated, not executed.</p>
+        </div>
+        <details class="block" id="finalPanel">
+          <summary>Final call JSON</summary>
+          <pre id="result"></pre>
+        </details>
+      </section>
+      <section class="panel" aria-labelledby="replayHeading">
+        <h2 id="replayHeading">Argument decoding replay</h2>
+        <div class="toolbar">
+          <button id="back" aria-label="Previous step">Previous</button>
+          <button id="play" class="primary" aria-label="Play replay">Play</button>
+          <button id="next" aria-label="Next step">Next</button>
+          <button id="skip">Next rejection</button>
+          <span id="step" class="meta" aria-live="polite"></span>
+        </div>
+        <input id="scrub" type="range" min="1" value="1" aria-label="Replay step">
+        <div class="prefix-grid">
+          <div><h3>Prefix before</h3><pre id="before"></pre></div>
+          <div><h3>Prefix after</h3><pre id="after"></pre></div>
+        </div>
+        <h3 id="trialSummary"></h3>
+        <div class="table-wrap" id="trialTable">
+          <table>
+            <caption>Only candidates actually tried by the constrained decoder</caption>
+            <thead><tr>
+              <th scope="col">Rank</th><th scope="col">Token ID</th>
+              <th scope="col">Decoded piece</th><th scope="col">Status</th>
+              <th scope="col">Decision</th>
+            </tr></thead>
+            <tbody id="rejected"></tbody>
+            <tfoot id="winner"></tfoot>
+          </table>
+        </div>
+        <p class="note">One inference per step. Status checks the full trial
+          prefix, not the standalone token piece. Candidates below the winner
+          were not tried. Use ← / → to step.</p>
+      </section>
+    </div>
+  </main>
+
+  <script type="application/json" id="trace">__CALL_ME_MAYBE_TRACE__</script>
+  <script>
+    "use strict";
+    const byId = id => document.getElementById(id);
+    const trace = JSON.parse(byId("trace").textContent);
+    let callIndex = 0;
+    let stepIndex = 0;
+    let timer = null;
+    const follow = byId("follow");
+    const isLive = Boolean(trace.live);
+    // Keep an untouched template to export without a request to the server.
+    const replayTemplate = isLive ? document.documentElement.cloneNode(true) : null;
+    const received = [];
+    const callSelect = byId("whichCall");
+    const scrub = byId("scrub");
+    const play = byId("play");
+    const currentCall = () => trace.calls[callIndex];
+
+    function node(tag, value, className) {
+      const element = document.createElement(tag);
+      element.textContent = value;
+      if (className) element.className = className;
+      return element;
+    }
+
+    function futureRejection() {
+      for (let ci = callIndex; ci < trace.calls.length; ci++) {
+        const steps = trace.calls[ci].steps;
+        for (let si = ci === callIndex ? stepIndex + 1 : 0; si < steps.length; si++) {
+          if (steps[si].candidates.some(candidate => candidate.status === "invalid")) {
+            return [ci, si];
+          }
+        }
+      }
+      return null;
+    }
+
+    function renderCall() {
+      const call = currentCall();
+      callSelect.value = String(callIndex);
+      byId("prompt").textContent = call.prompt;
+      byId("functionName").textContent = call.function.name;
+      byId("definition").textContent = JSON.stringify(call.function, null, 2);
+      byId("result").textContent = JSON.stringify({
+        prompt: call.prompt, name: call.function.name, parameters: call.arguments
+      }, null, 2);
+      byId("finalPanel").open = false;
+      scrub.max = call.steps.length;
+    }
+
+    function drawPrefix(before, after) {
+      byId("before").textContent = before || "∅";
+      let shared = 0;
+      while (shared < before.length && shared < after.length &&
+             before[shared] === after[shared]) shared++;
+      const destination = byId("after");
+      destination.replaceChildren(document.createTextNode(after.slice(0, shared)));
+      if (shared < after.length) destination.append(node("mark", after.slice(shared)));
+      destination.scrollTop = destination.scrollHeight;
+    }
+
+    function candidateRow(candidate, accepted) {
+      const row = document.createElement("tr");
+      const status = candidate.status || "not checked";
+      const decision = accepted ? "ACCEPT · append to prefix"
+        : candidate.status === "invalid" ? "REJECT · " + candidate.reason
+        : "SKIP · " + candidate.reason;
+      const style = accepted ? "accepted" : candidate.status === "invalid" ? "rejected" : "muted";
+      row.append(
+        node("td", candidate.rank), node("td", candidate.token_id),
+        node("td", JSON.stringify(candidate.decoded)), node("td", status, style),
+        node("td", decision, style)
+      );
+      return row;
+    }
+
+    function renderStep() {
+      const call = currentCall();
+      const step = call.steps[stepIndex];
+      const prior = step.candidates.slice(0, -1);
+      const rejected = prior.filter(candidate => candidate.status === "invalid").length;
+      const skipped = prior.length - rejected;
+      const counts = (number, label) => number + " " + label;
+      const chips = Object.entries(call.function.parameters).map(([name, spec]) =>
+        node("span", (name === step.parameter ? "Active: " : "") + name + " · " + spec.type,
+          name === step.parameter ? "chip active" : "chip"));
+      byId("parameters").replaceChildren(...(chips.length ? chips : [node("span", "No arguments", "chip")]));
+      scrub.value = stepIndex + 1;
+      byId("step").textContent = "Step " + (stepIndex + 1) + " / " + call.steps.length;
+      byId("back").disabled = stepIndex === 0;
+      byId("next").disabled = stepIndex === call.steps.length - 1;
+      byId("skip").disabled = futureRejection() === null;
+      drawPrefix(step.before, step.after);
+      byId("trialSummary").textContent = counts(step.candidates.length, "tried")
+        + " · " + counts(rejected, "rejected") + (skipped ? " · " + counts(skipped, "skipped") : "")
+        + " · 1 accepted";
+      const fragment = document.createDocumentFragment();
+      for (const candidate of prior) fragment.append(candidateRow(candidate, false));
+      byId("rejected").replaceChildren(fragment);
+      byId("winner").replaceChildren(candidateRow(step.candidates.at(-1), true));
+      byId("trialTable").scrollTop = 0;
+      if (stepIndex === call.steps.length - 1 && call.arguments !== null) {
+        byId("finalPanel").open = true;
+      }
+    }
+
+    function stopPlayback() {
+      if (timer !== null) clearInterval(timer);
+      timer = null;
+      play.textContent = "Play";
+      play.setAttribute("aria-label", "Play replay");
+    }
+
+    function move(delta) {
+      stepIndex = Math.max(0, Math.min(stepIndex + delta, currentCall().steps.length - 1));
+      renderStep();
+    }
+
+    function togglePlayback() {
+      if (isLive) follow.checked = false;
+      if (timer !== null) return stopPlayback();
+      if (stepIndex === currentCall().steps.length - 1) {
+        stepIndex = 0;
+        renderStep();
+      }
+      play.textContent = "Pause";
+      play.setAttribute("aria-label", "Pause replay");
+      timer = setInterval(() => {
+        move(1);
+        if (stepIndex === currentCall().steps.length - 1) stopPlayback();
+      }, 750);
+    }
+
+    function jumpRejection() {
+      const target = futureRejection();
+      if (target === null) return;
+      stopPlayback();
+      if (isLive) follow.checked = false;
+      const changed = target[0] !== callIndex;
+      [callIndex, stepIndex] = target;
+      if (changed) renderCall();
+      renderStep();
+    }
+
+    function addOption(call, index) {
+      const text = call.prompt.replace(/\s+/g, " ").trim();
+      const label = text.length > 58 ? text.slice(0, 57) + "…" : text;
+      const option = node("option", (index + 1) + ". " + label);
+      option.value = String(index);
+      callSelect.append(option);
+    }
+
+    function manual() {
+      stopPlayback();
+      if (isLive) follow.checked = false;
+    }
+
+    callSelect.addEventListener("change", () => {
+      manual();
+      callIndex = Number(callSelect.value);
+      stepIndex = 0;
+      renderCall();
+      renderStep();
+    });
+    scrub.addEventListener("input", () => {
+      manual();
+      stepIndex = Number(scrub.value) - 1;
+      renderStep();
+    });
+    byId("back").addEventListener("click", () => { manual(); move(-1); });
+    byId("next").addEventListener("click", () => { manual(); move(1); });
+    byId("skip").addEventListener("click", jumpRejection);
+    play.addEventListener("click", togglePlayback);
+    document.addEventListener("keydown", event => {
+      if (event.altKey || event.ctrlKey || event.metaKey ||
+          (event.target instanceof Element &&
+           event.target.closest("button, input, select, summary"))) return;
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        if (!trace.calls.length) return;
+        event.preventDefault();
+        manual();
+        move(event.key === "ArrowLeft" ? -1 : 1);
+      }
+    });
+
+    let pendingCall = null;
+    let cursor = 0;
+    let finished = false;
+
+    function liveStatus(text, remember = true) {
+      byId("liveStatus").textContent = text;
+      if (!remember) return;
+      const log = byId("liveLog");
+      log.append(node("li", text));
+      while (log.children.length > 5) log.firstElementChild.remove();
+    }
+
+    function showLatest() {
+      if (!trace.calls.length) return;
+      const index = trace.calls.length - 1;
+      const changed = index !== callIndex;
+      callIndex = index;
+      stepIndex = currentCall().steps.length - 1;
+      if (changed) renderCall();
+      scrub.max = currentCall().steps.length;
+      renderStep();
+    }
+
+    function showDownload(id, parts, type) {
+      const link = byId(id);
+      link.href = URL.createObjectURL(new Blob(parts, {type}));
+      link.hidden = false;
+      return link.href;
+    }
+
+    function showRuntime(runtime) {
+      if (!Number.isFinite(runtime)) return;
+      const label = byId("runtime");
+      label.textContent = "Full runtime: " + (runtime / 1000).toFixed(3) + " s";
+      label.hidden = false;
+    }
+
+    function prepareDownloads() {
+      const data = JSON.stringify({
+        model: trace.model, calls: trace.calls, runtime_ms: trace.runtime_ms
+      })
+        .replaceAll("<", "\\u003c");
+      replayTemplate.querySelector("#trace").textContent = data;
+      const replayUrl = showDownload("offline",
+        ["<!doctype html>\n", replayTemplate.outerHTML], "text/html;charset=utf-8");
+      const openReplay = byId("openReplay");
+      openReplay.href = replayUrl;
+      openReplay.hidden = false;
+      const text = received.map(event => {
+        const elapsed = (event.run_elapsed_ms / 1000).toFixed(3).padStart(8, "0");
+        const number = String(event.event).padStart(4, "0");
+        const details = event.details.map(line => "    " + line + "\n").join("");
+        return "[+" + elapsed + "s #" + number + "] " + event.summary + "\n" + details;
+      });
+      showDownload("eventLog", text, "text/plain;charset=utf-8");
+      const lines = received.map(event => JSON.stringify(event) + "\n");
+      showDownload("rawLog", lines, "application/x-ndjson;charset=utf-8");
+    }
+
+    function onEvent(event) {
+      switch (event.kind) {
+        case "loading":
+          liveStatus("Loading " + trace.model + "…");
+          break;
+        case "ready":
+          liveStatus("Model ready.");
+          break;
+        case "prompt":
+          byId("livePrompt").textContent = "Prompt " + event.number + " of "
+            + event.total + " · " + event.prompt;
+          liveStatus("Selecting a function with the name trie…");
+          break;
+        case "selected":
+          pendingCall = {prompt: event.prompt, function: event.function, steps: [],
+            arguments: null};
+          liveStatus("Selected " + event.function.name + " · generating arguments.");
+          break;
+        case "inference":
+          liveStatus(event.stage + " · step " + event.step
+            + " · running Qwen on " + event.tokens + " context tokens…", false);
+          break;
+        case "logits": {
+          const measurement = event.stage + " · step " + event.step + " · "
+            + event.vocab_size.toLocaleString() + " logits in "
+            + event.elapsed_ms + " ms";
+          byId("lastInference").textContent = "Last inference: " + measurement;
+          liveStatus(measurement + "; checking candidates.");
+          break;
+        }
+        case "step": {
+          if (pendingCall !== null) {
+            addOption(pendingCall, trace.calls.length);
+            trace.calls.push(pendingCall);
+            pendingCall = null;
+          }
+          const call = trace.calls.at(-1);
+          call.steps.push(event.data);
+          const trials = event.data.candidates;
+          const winner = trials.at(-1);
+          liveStatus("Argument token " + winner.token_id + " accepted at rank "
+            + winner.rank + " · " + winner.status + ".");
+          if (byId("replayGrid").hidden) {
+            byId("replayGrid").hidden = false;
+            renderCall();
+          }
+          if (follow.checked) showLatest();
+          else {
+            scrub.max = currentCall().steps.length;
+            byId("next").disabled = stepIndex >= currentCall().steps.length - 1;
+            byId("skip").disabled = futureRejection() === null;
+          }
+          break;
+        }
+        case "result": {
+          const call = trace.calls.at(-1);
+          call.arguments = event.arguments;
+          if (currentCall() === call) {
+            byId("result").textContent = JSON.stringify({
+              prompt: call.prompt, name: call.function.name, parameters: call.arguments
+            }, null, 2);
+            if (stepIndex === call.steps.length - 1) byId("finalPanel").open = true;
+          }
+          liveStatus("Argument JSON validated for " + call.function.name + ".");
+          break;
+        }
+        case "generation_complete":
+          trace.runtime_ms = event.runtime_ms;
+          showRuntime(event.runtime_ms);
+          liveStatus("Final arguments validated. Saving replay…");
+          break;
+        case "saved":
+          finished = true;
+          trace.runtime_ms = event.runtime_ms;
+          showRuntime(event.runtime_ms);
+          liveStatus("Run finished · " + event.total + " calls recorded.");
+          prepareDownloads();
+          break;
+        case "stopped":
+          finished = true;
+          liveStatus("Run stopped before it finished.");
+          break;
+        case "error":
+          finished = true;
+          liveStatus("Generation stopped: " + event.message);
+          break;
+      }
+    }
+
+    async function poll() {
+      if (finished) return;
+      try {
+        const response = await fetch("events?after=" + cursor, {cache: "no-store"});
+        if (!response.ok) throw new Error("Local server did not respond.");
+        const events = await response.json();
+        for (const event of events) {
+          received.push(event);
+          onEvent(event);
+        }
+        cursor += events.length;
+        if (!finished) setTimeout(poll, events.length >= 64 ? 0 : 150);
+      } catch {
+        liveStatus("Waiting for the local feed. If the run stopped, open the saved replay.", false);
+        setTimeout(poll, 1200);
+      }
+    }
+
+    if (isLive) {
+      byId("model").textContent = trace.model + " · " + trace.total + " prompts";
+      byId("livePane").hidden = false;
+      byId("replayGrid").hidden = true;
+      follow.addEventListener("change", () => {
+        if (follow.checked) { stopPlayback(); showLatest(); }
+      });
+      poll();
+    } else {
+      byId("model").textContent = trace.model + " · " + trace.calls.length + " recorded prompts";
+      for (const [index, call] of trace.calls.entries()) addOption(call, index);
+      showRuntime(trace.runtime_ms);
+      renderCall();
+      renderStep();
+    }
+
+  </script>
+</body>
+</html>
