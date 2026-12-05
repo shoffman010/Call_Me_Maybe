@@ -13,7 +13,7 @@ from .args_json_validator import (
 )
 from .output import Output
 from .token_validation import validate_arguments
-from .tokenize import (
+from .prompt_encoding import (
     ModelSDK,
     SDKPromptEncoder,
     TextEncoder,

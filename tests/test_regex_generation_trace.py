@@ -9,7 +9,7 @@ from unittest.mock import Mock
 from llm_sdk import Small_LLM_Model
 
 from src.args_json_validator import Prompt, val_functions
-from src.tokenize import encode_input_params
+from src.prompt_encoding import encode_input_params
 
 
 ROOT = Path(__file__).resolve().parents[1]
