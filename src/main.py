@@ -1,3 +1,4 @@
+from dataclasses import asdict
 import json
 from pathlib import Path
 from time import perf_counter
@@ -12,6 +13,7 @@ from .args_json_validator import (
     val_functions,
     val_prompt,
 )
+from .generation_trace import CallTrace, CandidateTrial, RunTrace
 from .output import Output
 from .token_validation import validate_arguments
 from .prompt_encoding import (
@@ -102,6 +104,7 @@ def generate_outputs(
     *,
     prompt_encoder: TextEncoder[list[int]] | None = None,
     display: RunDisplay | None = None,
+    trace: RunTrace | None = None,
 ) -> Output:
     """Select a function, generate its arguments, and collect each call."""
     if prompt_encoder is None:
@@ -118,8 +121,12 @@ def generate_outputs(
         else:
             display.prompt(index, prompt.prompt)
 
+        live = trace if trace is not None and trace.publish else None
+        if live is not None:
+            live.emit("prompt", number=index, total=len(prompts),
+                      prompt=prompt.prompt)
         function = _select_function(
-            model, prompt_encoder, prompt, functions, name_trie
+            model, prompt_encoder, prompt, functions, name_trie, live=live
         )
         if display is None:
             print("Selected function:", function.name)
@@ -127,15 +134,23 @@ def generate_outputs(
         else:
             display.function(function)
 
+        call_trace = (
+            trace.start_call(prompt.prompt, function) if trace else None
+        )
         try:
             arguments = _generate_arguments(
-                model, prompt_encoder, prompt, function
+                model, prompt_encoder, prompt, function, trace=call_trace,
+                live=live,
             )
         except ArgumentGenerationError:
             if display is not None:
                 display.schema_result(matches=False)
             raise
+        if call_trace is not None:
+            call_trace.arguments = arguments
         output.add_output(prompt.prompt, function.name, arguments)
+        if live is not None:
+            live.emit("result", arguments=arguments)
         if display is None:
             print("Validated parameters:", arguments, "\n")
         else:
@@ -150,11 +165,15 @@ def _select_function(
     prompt: Prompt,
     functions: list[Function],
     name_trie: TrieNode,
+    *,
+    live: RunTrace | None = None,
 ) -> Function:
     """Generate a trie-constrained name and resolve it to a definition."""
     input_ids = encode_input_func(prompt_encoder, functions, prompt)
     max_name_chars = max(len(function.name) for function in functions)
-    name = _generate_function_name(model, input_ids, name_trie, max_name_chars)
+    name = _generate_function_name(
+        model, input_ids, name_trie, max_name_chars, live=live
+    )
 
     for function in functions:
         if function.name == name:
@@ -167,13 +186,18 @@ def _generate_function_name(
     input_ids: list[int],
     current_node: TrieNode,
     max_name_chars: int,
+    *,
+    live: RunTrace | None = None,
 ) -> str:
     """Follow trie edges until the model selects a legal newline."""
     name_parts: list[str] = []
     # A token without a newline consumes at least one character. A final token
     # may consist of just the newline.
     for _ in range(max_name_chars + 1):
-        for token_id in _ranked_tokens(model, input_ids):
+        for token_id in _ranked_tokens(
+            model, input_ids, live=live, stage="Function name",
+            step=len(name_parts) + 1,
+        ):
             token_text = model.decode([token_id])
             if not token_text:
                 continue
@@ -209,6 +233,9 @@ def _generate_arguments(
     prompt_encoder: TextEncoder[list[int]],
     prompt: Prompt,
     function: Function,
+    *,
+    trace: CallTrace | None = None,
+    live: RunTrace | None = None,
 ) -> dict[str, object]:
     """Accept only tokens that leave a valid prefix of the argument object."""
     input_ids = encode_input_params(prompt_encoder, prompt, function)
@@ -217,18 +244,39 @@ def _generate_arguments(
     decoder = ArgumentDecoder(function.parameters)
 
     for _ in range(MAX_ARGUMENT_TOKENS):
-        for token_id in _ranked_tokens(model, input_ids):
+        step = trace.start_step(generated_text) if trace is not None else None
+        ranked = _ranked_tokens(
+            model, input_ids, live=live, stage="Arguments",
+            step=len(generated_ids) + 1,
+        )
+        for rank, token_id in enumerate(ranked, 1):
             trial_text = model.decode([*generated_ids, token_id])
             if trial_text == generated_text:
+                if step is not None:
+                    step.candidates.append(CandidateTrial(
+                        rank, token_id, model.decode([token_id]), None,
+                        "Decoded text unchanged",
+                    ))
                 continue
 
-            status = decoder.status(trial_text)
+            if step is None:
+                status = decoder.status(trial_text)
+            else:
+                status, reason = decoder.check(trial_text)
+                step.candidates.append(CandidateTrial(
+                    rank, token_id, model.decode([token_id]), status, reason,
+                ))
             if status == "invalid":
                 continue
 
             input_ids.append(token_id)
             generated_ids.append(token_id)
             generated_text = trial_text
+            if step is not None:
+                step.after = generated_text
+                step.parameter = decoder.active_parameter(generated_text)
+                if live is not None:
+                    live.emit("step", data=asdict(step))
             if status == "complete":
                 return _parse_arguments(generated_text, function)
             break
@@ -257,7 +305,21 @@ def _parse_arguments(text: str, function: Function) -> dict[str, object]:
     return arguments
 
 
-def _ranked_tokens(model: ModelSDK, input_ids: list[int]) -> list[int]:
+def _ranked_tokens(
+    model: ModelSDK,
+    input_ids: list[int],
+    *,
+    live: RunTrace | None = None,
+    stage: str = "",
+    step: int = 0,
+) -> list[int]:
     """Return candidate token IDs in descending model-score order."""
+    if live is not None:
+        live.emit("inference", stage=stage, step=step, tokens=len(input_ids))
+    start = perf_counter() if live is not None else 0.0
     logits = model.get_logits_from_input_ids(input_ids)
+    if live is not None:
+        elapsed_ms = round((perf_counter() - start) * 1000)
+        live.emit("logits", stage=stage, step=step, elapsed_ms=elapsed_ms,
+                  vocab_size=len(logits))
     return sorted(range(len(logits)), key=logits.__getitem__, reverse=True)

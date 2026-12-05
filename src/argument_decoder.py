@@ -48,6 +48,17 @@ class ArgumentDecoder:
             return "invalid", "JSON nesting exceeds the parser limit"
         return "complete", ""
 
+    def active_parameter(self, text: str) -> str | None:
+        """Return the known top-level key whose value is being filled."""
+        parser = _PrefixParser(text)
+        try:
+            parser.arguments(self.schema, self.key_spellings)
+        except _Incomplete:
+            return parser.parameter
+        except (_Invalid, RecursionError):
+            return None
+        return None
+
 
 class _Incomplete(Exception):
     """Signal that the parser needs another character."""
@@ -63,6 +74,7 @@ class _PrefixParser:
 
     text: str
     index: int = 0
+    parameter: str | None = None
 
     def arguments(
         self,
@@ -81,9 +93,11 @@ class _PrefixParser:
                 raise _Invalid(f"missing required keys: {missing}")
             if field_index:
                 self.expect(",")
+                self.parameter = None
                 self.whitespace()
 
             name = self.key(remaining)
+            self.parameter = name
             remaining.pop(json.dumps(name, ensure_ascii=False))
             remaining.pop(json.dumps(name), None)
             self.whitespace()
