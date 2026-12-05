@@ -43,6 +43,7 @@ Run `make` or `make help` to list the available recipes.
 | `make install` | Install the locked runtime and development dependencies with uv. |
 | `make run` | Run the application with the SDK's prompt encoder. |
 | `make debug` | Run the application under Python's `pdb` debugger. |
+| `make token-trace` | Run the real model and pause after each accepted argument token. |
 | `make clean` | Remove generated caches, leaving the virtual environment and SDK in place. |
 | `make lint` | Run Flake8 and the subject's required mypy checks. |
 | `make lint-strict` | Run Flake8 and `mypy --strict`. |
@@ -51,10 +52,26 @@ Run `make` or `make help` to list the available recipes.
 | `make quality` | Run `lint-strict` and `test`. |
 
 For a different set of files, pass `INPUT`, `FUNCTIONS`, or `OUTPUT` to
-`make run` or `make debug`, for example
+`make run`, `make debug`, or `make token-trace`, for example
 `make run OUTPUT=/tmp/cmm-function-calls.json`. To try the optional
 tokenizer, use the [custom encoder command](#optional-custom-prompt-encoder)
 below. There is no separate Makefile recipe for it.
+
+To step through constrained argument decoding with the real model:
+
+    make token-trace INPUT=prompts.json FUNCTIONS=functions.json \
+        OUTPUT=/tmp/cmm-token-trace.json
+
+Pass any prompt and function files accepted by the CLI, or omit the
+overrides to use the bundled files. If the first candidate is accepted, the
+trace prints just the token and the new prefix. When candidates are rejected,
+it prints the old prefix, schema, and a table with all rejected candidates
+in logit order and the accepted one last. The Status column shows the
+validator's result for the full trial prefix; tokens that leave the text
+unchanged are skipped and marked 'not checked'. Candidates for a step
+share one model inference. Lower ranks after the winner aren't tried.
+The debugger pauses only after an acceptance: enter `c` to see the next token
+or `q` to quit. Enter `candidates` to reprint the current list.
 
 ## Example usage
 
