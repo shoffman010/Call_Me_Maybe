@@ -138,3 +138,15 @@ def test_argument_order_and_whitespace() -> None:
     assert decoder.status(' \n{ "second": 2, "first": "ok" }\r') == "complete"
     assert ArgumentDecoder({}).status("{ }") == "complete"
     assert decoder.status('{"second":1e400') == "invalid"
+
+
+def test_rejection_reasons_come_from_schema() -> None:
+    decoder = ArgumentDecoder(
+        {"a": {"type": "number"}, "b": {"type": "number"}}
+    )
+    assert decoder.check('{"a":5}') == (
+        "invalid", "missing required keys: b"
+    )
+    assert decoder.check('{"a":"5"') == (
+        "invalid", "'a': expected number, got string"
+    )

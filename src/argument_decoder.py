@@ -34,13 +34,19 @@ class ArgumentDecoder:
 
     def status(self, text: str) -> ArgumentStatus:
         """Classify a candidate by replaying the parser on its decoded text."""
+        return self.check(text)[0]
+
+    def check(self, text: str) -> tuple[ArgumentStatus, str]:
+        """Classify a prefix and describe any rejection for the trace."""
         try:
             _PrefixParser(text).arguments(self.schema, self.key_spellings)
         except _Incomplete:
-            return "incomplete"
-        except (_Invalid, RecursionError):
-            return "invalid"
-        return "complete"
+            return "incomplete", ""
+        except _Invalid as error:
+            return "invalid", str(error)
+        except RecursionError:
+            return "invalid", "JSON nesting exceeds the parser limit"
+        return "complete", ""
 
 
 class _Incomplete(Exception):
@@ -70,6 +76,9 @@ class _PrefixParser:
         remaining = key_spellings.copy()
 
         for field_index in range(len(schema)):
+            if self.text.startswith("}", self.index):
+                missing = ", ".join(sorted(set(remaining.values())))
+                raise _Invalid(f"missing required keys: {missing}")
             if field_index:
                 self.expect(",")
                 self.whitespace()
@@ -80,13 +89,16 @@ class _PrefixParser:
             self.whitespace()
             self.expect(":")
             self.whitespace()
-            self.value(schema[name]["type"])
+            try:
+                self.value(schema[name]["type"])
+            except _Invalid as error:
+                raise _Invalid(f"{name!r}: {error}") from None
             self.whitespace()
 
         self.expect("}")
         self.whitespace()
         if self.index != len(self.text):
-            raise _Invalid
+            raise _Invalid("extra text after the argument object")
 
     def key(self, remaining: dict[str, str]) -> str:
         """Consume a known key using a JSON spelling generated for it."""
@@ -99,20 +111,22 @@ class _PrefixParser:
             incomplete |= spelling.startswith(tail)
         if incomplete:
             raise _Incomplete
-        raise _Invalid
+        raise _Invalid("expected a remaining parameter name")
 
     def value(self, expected: str | None = None) -> None:
         """Consume a value of the expected type, or any nested JSON value."""
         char = self.peek()
         if char in "-" + DIGITS:
             if expected not in (None, "integer", "number"):
-                raise _Invalid
+                raise _Invalid(f"expected {expected}, got a number")
             self.number(integer_only=expected == "integer")
             return
 
         actual = VALUE_TYPES.get(char)
-        if actual is None or (expected is not None and actual != expected):
-            raise _Invalid
+        if actual is None:
+            raise _Invalid(f"unexpected character {char!r} in a JSON value")
+        if expected is not None and actual != expected:
+            raise _Invalid(f"expected {expected}, got {actual}")
 
         if actual == "string":
             self.string()
@@ -153,7 +167,7 @@ class _PrefixParser:
                 state, self.peek(), hex_digits_remaining
             )
             if next_state is None:
-                raise _Invalid
+                raise _Invalid("invalid JSON string or escape")
             self.index += 1
             state, hex_digits_remaining = next_state
 
@@ -184,12 +198,12 @@ class _PrefixParser:
         if has_exponent or (has_fraction and number_ended):
             finite = math.isfinite(float(self.text[start:self.index]))
             if not finite and (number_ended or not negative_exponent):
-                raise _Invalid
+                raise _Invalid("number is not finite")
 
     def digits(self) -> None:
         """Consume at least one decimal digit."""
         if self.peek() not in DIGITS:
-            raise _Invalid
+            raise _Invalid("expected a decimal digit")
         while self.take_if(DIGITS):
             pass
 
@@ -204,7 +218,7 @@ class _PrefixParser:
         """Consume a literal and recognize its incomplete prefixes."""
         for char in literal:
             if self.peek() != char:
-                raise _Invalid
+                raise _Invalid(f"expected {char!r}, got {self.peek()!r}")
             self.index += 1
 
     def take_if(self, allowed: str) -> bool:
