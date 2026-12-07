@@ -8,9 +8,15 @@ INPUT ?= data/input/function_calling_tests.json
 OUTPUT ?= data/output/function_calls.json
 SHOWCASE_HTML ?= data/output/showcase.html
 SHOWCASE_OPEN ?= 1
+THINKING_PROMPT ?= all
+THINKING_REPEATS ?= 1
+THINKING_DEVICE ?= cpu
+THINKING_WARMUP ?= 0
+THINKING_MODE ?= constrained
+THINKING_MAX_TOKENS ?= 192
 
-.PHONY: help install run debug token-trace showcase clean lint lint-strict test check \
-        quality
+.PHONY: help install run debug token-trace showcase benchmark-thinking clean \
+        lint lint-strict test check quality
 
 help:
 	@echo 'Call Me Maybe commands:'
@@ -19,6 +25,7 @@ help:
 	@echo '  make debug          Start the application with pdb'
 	@echo '  make token-trace    Show ranked candidates and pause on acceptance'
 	@echo '  make showcase       Open live inference and save a replay and log'
+	@echo '  make benchmark-thinking  Compare empty thinking prefill on Qwen'
 	@echo '  make clean          Remove project-generated caches'
 	@echo '  make lint           Subject-required Flake8 and mypy checks'
 	@echo '  make lint-strict    Flake8 and strict mypy (optional subject target)'
@@ -55,6 +62,12 @@ showcase:
 	@$(UV) run --locked $(PYTHON) -m scripts.showcase \
 		--input "$(INPUT)" --functions "$(FUNCTIONS)" \
 		--html "$(SHOWCASE_HTML)" $(if $(filter 0,$(SHOWCASE_OPEN)),--no-open)
+
+benchmark-thinking:
+	$(UV) run --locked $(PYTHON) -m scripts.benchmark_thinking_prefill \
+		--prompt "$(THINKING_PROMPT)" --repeats "$(THINKING_REPEATS)" \
+		--device "$(THINKING_DEVICE)" --mode "$(THINKING_MODE)" \
+		--max-tokens "$(THINKING_MAX_TOKENS)" $(if $(filter 1,$(THINKING_WARMUP)),--warmup)
 
 clean:
 	find . \( -name .git -o -name .venv -o -name llm_sdk \) -prune -o \
