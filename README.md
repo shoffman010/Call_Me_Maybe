@@ -45,6 +45,7 @@ Run `make` or `make help` to list the available recipes.
 | `make debug` | Run the application under Python's `pdb` debugger. |
 | `make token-trace` | Run the real model and pause after each accepted argument token. |
 | `make showcase` | Follow real model inference in the browser; save a replay and a log. |
+| `make benchmark-thinking` | Compare the empty Qwen thinking prefill on three regex prompts. |
 | `make clean` | Remove generated caches, leaving the virtual environment and SDK in place. |
 | `make lint` | Run Flake8 and the subject's required mypy checks. |
 | `make lint-strict` | Run Flake8 and `mypy --strict`. |
@@ -224,6 +225,13 @@ covered function selection, numeric and string arguments, and the results of
 the three regex substitutions. With a cached model, `make run` took about
 75 seconds on the development Mac (Python 3.13.5). That time includes model
 setup and JSON writing but excludes the first model download.
+
+Run `make benchmark-thinking` for the real-model A/B comparison or
+`make benchmark-thinking THINKING_PROMPT=vowels` for a single pair.
+Add `THINKING_MODE=raw` to see unconstrained greedy tokens until EOS or
+`THINKING_MAX_TOKENS` (default: 192). See the
+[Qwen3 thinking-prefill benchmark](docs/qwen-thinking-prefill.md) for the
+setup, repeat options, and an explanation of the token rejections.
 
 These results apply to the supplied examples. A structurally valid call can
 still select the wrong function or extract the wrong value on an unseen
